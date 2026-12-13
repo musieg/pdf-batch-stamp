@@ -1,0 +1,2847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF批量加盖图章+公章工具</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js">
+    </script>
+    <style>
+        :root {
+            --bg: #1a1d23;
+            --panel-bg: #21252b;
+            --border: #333842;
+            --text: #d4d4d4;
+            --text-secondary: #8b949e;
+            --accent: #4a90d9;
+            --accent-hover: #5a9fe9;
+            --danger: #d94a4a;
+            --danger-light: #ff6b6b;
+            --success: #4ad98b;
+            --warning: #d9a84a;
+            --input-bg: #2a2d35;
+            --hover-row: #282c34;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            --radius: 8px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        .header .logo {
+            font-size: 1.3em;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.5px;
+        }
+        .header .logo .icon {
+            color: var(--accent);
+            margin-right: 6px;
+        }
+        .header .subtitle {
+            font-size: 0.8em;
+            color: var(--text-secondary);
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .left-panel {
+            width: 280px;
+            min-width: 240px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 5;
+        }
+        .left-panel .panel-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #fff;
+        }
+        .left-panel .panel-header .count-badge {
+            background: var(--accent);
+            color: #fff;
+            border-radius: 12px;
+            padding: 2px 10px;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px;
+            max-height: 45vh;
+        }
+        .file-list .file-item {
+            padding: 10px 14px;
+            margin: 3px 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            border: 1px solid transparent;
+            font-size: 0.85em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        .file-list .file-item:hover {
+            background: var(--hover-row);
+            border-color: var(--border);
+        }
+        .file-list .file-item.active {
+            background: rgba(74, 144, 217, 0.15);
+            border-color: var(--accent);
+            color: #fff;
+        }
+        .file-list .file-item .file-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            background: #d94a4a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7em;
+            font-weight: 700;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .file-list .file-item .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .file-list .file-item .file-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.82em;
+        }
+        .file-list .file-item .file-meta {
+            font-size: 0.7em;
+            color: var(--text-secondary);
+        }
+        .file-list .file-item .remove-btn {
+            opacity: 0;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.7em;
+            transition: all 0.15s;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .file-list .file-item:hover .remove-btn {
+            opacity: 1;
+        }
+        .file-list .file-item .remove-btn:hover {
+            background: var(--danger);
+        }
+
+        .page-list-section {
+            border-top: 1px solid var(--border);
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 150px;
+        }
+        .page-list-section .section-title {
+            padding: 10px 16px;
+            font-size: 0.78em;
+            color: var(--text-secondary);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .page-thumbnails {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-content: flex-start;
+        }
+        .page-thumb {
+            width: 70px;
+            height: 90px;
+            border-radius: 4px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            overflow: hidden;
+            position: relative;
+            background: #000;
+            flex-shrink: 0;
+            transition: all 0.15s;
+        }
+        .page-thumb:hover {
+            border-color: var(--text-secondary);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .page-thumb.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.3);
+        }
+        .page-thumb canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .page-thumb .page-num {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            font-size: 0.6em;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 1px 5px;
+            border-radius: 3px;
+            pointer-events: none;
+        }
+        .page-thumb .stamp-indicator {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: 0 0 6px rgba(74, 217, 139, 0.6);
+        }
+
+        .preview-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #16181d;
+            position: relative;
+            min-width: 400px;
+        }
+        .preview-toolbar {
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+            background: var(--panel-bg);
+            flex-wrap: wrap;
+        }
+        .preview-toolbar .btn-sm {
+            padding: 6px 12px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: var(--input-bg);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 0.78em;
+            transition: all 0.15s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .preview-toolbar .btn-sm:hover {
+            border-color: var(--accent);
+            background: rgba(74, 144, 217, 0.1);
+        }
+        .preview-toolbar .btn-sm.active-btn {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 0 10px rgba(74, 144, 217, 0.4);
+        }
+        .preview-toolbar .btn-sm.paper-btn {
+            border-color: #d9a84a;
+            color: #ffb830;
+            font-weight: 600;
+        }
+        .preview-toolbar .btn-sm.paper-btn:hover {
+            border-color: #ffb830;
+            background: rgba(217, 168, 74, 0.15);
+            color: #ffc850;
+        }
+        .preview-toolbar .btn-sm.paper-btn.active-btn {
+            background: #d9a84a;
+            border-color: #d9a84a;
+            color: #1a1d23;
+            font-weight: 700;
+            box-shadow: 0 0 12px rgba(217, 168, 74, 0.5);
+        }
+        .preview-toolbar .btn-sm.sync-btn {
+            border-color: #d9a84a;
+            color: #ffb830;
+        }
+        .preview-toolbar .btn-sm.sync-btn:hover {
+            border-color: #ffb830;
+            background: rgba(217, 168, 74, 0.15);
+            color: #ffc850;
+        }
+        .preview-toolbar .page-nav {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+        }
+        .preview-toolbar .page-nav input {
+            width: 50px;
+            text-align: center;
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            color: #fff;
+            border-radius: 4px;
+            padding: 5px;
+            font-size: 0.8em;
+        }
+        .toolbar-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .toolbar-sep {
+            color: var(--text-secondary);
+            font-size: 0.7em;
+            flex-shrink: 0;
+        }
+        .preview-toolbar .zoom-info {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            min-width: 55px;
+            text-align: center;
+        }
+        .preview-canvas-wrapper {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 20px;
+        }
+        .preview-inner {
+            position: relative;
+            display: inline-block;
+            box-shadow: var(--shadow);
+            background: #fff;
+            flex-shrink: 0;
+        }
+        .preview-inner canvas#pdfCanvas {
+            display: block;
+        }
+        .stamp-overlay {
+            position: absolute;
+            cursor: move;
+            pointer-events: auto;
+            border: 2px dashed rgba(255, 200, 50, 0.8);
+            background: rgba(255, 200, 50, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 30px;
+            min-height: 30px;
+            border-radius: 2px;
+            transition: border-color 0.25s, background 0.25s;
+            z-index: 10;
+            box-sizing: border-box;
+            transform-origin: center center;
+        }
+        .stamp-overlay.seal-overlay {
+            border-color: rgba(100, 200, 255, 0.8);
+            background: rgba(100, 200, 255, 0.08);
+        }
+        .stamp-overlay:hover {
+            border-color: rgba(255, 180, 30, 1);
+            background: rgba(255, 200, 50, 0.18);
+        }
+        .stamp-overlay.seal-overlay:hover {
+            border-color: rgba(80, 180, 255, 1);
+            background: rgba(100, 200, 255, 0.18);
+        }
+        .stamp-overlay.dragging {
+            border-color: #ff6600;
+            border-style: solid;
+            background: rgba(255, 100, 0, 0.2);
+            z-index: 20;
+        }
+        .stamp-overlay.overlap-warning {
+            border-color: #ff4444 !important;
+            border-style: solid !important;
+            background: rgba(255, 60, 60, 0.2) !important;
+            animation: overlapPulse 0.8s ease-in-out infinite;
+            z-index: 21 !important;
+        }
+        .stamp-overlay.seal-overlay.overlap-warning {
+            border-color: #ff4444 !important;
+            background: rgba(255, 60, 60, 0.2) !important;
+        }
+        @keyframes overlapPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 8px rgba(255, 60, 60, 0.5);
+            }
+            50% {
+                box-shadow: 0 0 22px rgba(255, 60, 60, 0.85);
+            }
+        }
+        .stamp-overlay img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+            opacity: 0.85;
+        }
+        .stamp-size-label {
+            position: absolute;
+            bottom: -22px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.65em;
+            color: #ffb830;
+            white-space: nowrap;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+        .stamp-overlay.seal-overlay .stamp-size-label {
+            color: #88ccff;
+        }
+        .resize-handle {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #ffb830;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            pointer-events: auto;
+            z-index: 15;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.4);
+        }
+        .resize-handle.seal-handle {
+            background: #4a9eff;
+        }
+        .resize-handle.br {
+            bottom: -8px;
+            right: -8px;
+            cursor: nwse-resize;
+        }
+        .resize-handle.bl {
+            bottom: -8px;
+            left: -8px;
+            cursor: nesw-resize;
+        }
+        .resize-handle.tr {
+            top: -8px;
+            right: -8px;
+            cursor: nesw-resize;
+        }
+        .resize-handle.tl {
+            top: -8px;
+            left: -8px;
+            cursor: nwse-resize;
+        }
+
+        .right-panel {
+            width: 340px;
+            min-width: 300px;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 5;
+            overflow-y: auto;
+        }
+        .right-panel .section {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .right-panel .section h3 {
+            font-size: 0.85em;
+            color: #fff;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .right-panel label {
+            display: block;
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+        .right-panel .stamp-upload-area {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: var(--input-bg);
+            position: relative;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .right-panel .stamp-upload-area:hover {
+            border-color: var(--accent);
+            background: rgba(74, 144, 217, 0.05);
+        }
+        .right-panel .stamp-upload-area.has-image {
+            border-color: var(--success);
+            border-style: solid;
+            padding: 8px;
+        }
+        .right-panel .stamp-upload-area img {
+            max-width: 100%;
+            max-height: 100px;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+        .right-panel .stamp-upload-area .placeholder-text {
+            font-size: 0.8em;
+            color: var(--text-secondary);
+        }
+        .right-panel input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            margin: 4px 0;
+        }
+        .right-panel .range-value {
+            display: inline-block;
+            background: var(--accent);
+            color: #fff;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.7em;
+            font-weight: 600;
+            min-width: 40px;
+            text-align: center;
+        }
+        .right-panel .btn {
+            width: 100%;
+            padding: 11px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85em;
+            transition: all 0.2s;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--accent-hover);
+            box-shadow: 0 4px 16px rgba(74, 144, 217, 0.35);
+        }
+        .btn-success {
+            background: #2d8a4e;
+            color: #fff;
+        }
+        .btn-success:hover {
+            background: #35a05a;
+            box-shadow: 0 4px 16px rgba(74, 217, 139, 0.35);
+        }
+        .btn-warning {
+            background: #8a6d2d;
+            color: #fff;
+        }
+        .btn-warning:hover {
+            background: #a07e35;
+        }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .toggle-switch-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 4px 0;
+        }
+        .toggle-switch-wrap span {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+        }
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: #444;
+            border-radius: 24px;
+            transition: 0.3s;
+        }
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+        .toggle-switch input:checked+.toggle-slider {
+            background: var(--accent);
+        }
+        .toggle-switch input:checked+.toggle-slider::before {
+            transform: translateX(20px);
+        }
+        .overlap-alert {
+            display: none;
+            color: #ff6b6b;
+            font-size: 0.7em;
+            font-weight: 600;
+            text-align: center;
+            padding: 6px 10px;
+            background: rgba(255, 60, 60, 0.12);
+            border-radius: 4px;
+            margin-top: 4px;
+            border: 1px solid rgba(255, 60, 60, 0.3);
+        }
+        .overlap-alert.visible {
+            display: block;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            padding: 12px 20px;
+            border-radius: 8px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.85em;
+            animation: slideIn 0.3s ease;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            max-width: 400px;
+        }
+        .toast.success {
+            background: #2d8a4e;
+        }
+        .toast.info {
+            background: #2d5f8a;
+        }
+        .toast.warning {
+            background: #8a6d2d;
+        }
+        .toast.error {
+            background: #8a2d2d;
+        }
+        @keyframes slideIn {
+            from {
+                transform: translateX(120%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .drag-highlight {
+            position: fixed;
+            inset: 0;
+            z-index: 999;
+            pointer-events: none;
+            border: 4px dashed var(--accent);
+            background: rgba(74, 144, 217, 0.06);
+            display: none;
+            border-radius: 16px;
+            margin: 20px;
+        }
+        .drag-highlight.active {
+            display: block;
+        }
+
+        .progress-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .progress-overlay.active {
+            display: flex;
+        }
+        .progress-bar-wrap {
+            width: 350px;
+            height: 8px;
+            background: #333;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 4px;
+            transition: width 0.3s;
+            width: 0%;
+        }
+        .progress-text {
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        #paperContainer {
+            position: relative;
+            display: inline-block;
+            background: transparent;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        #paperContainer.simulating {
+            position: absolute;
+            background: #f5f5f5;
+            border: 2px dashed #888;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+        }
+
+        @media (max-width: 900px) {
+            .left-panel {
+                width: 220px;
+                min-width: 180px;
+            }
+            .right-panel {
+                width: 280px;
+                min-width: 240px;
+            }
+            .preview-toolbar {
+                gap: 6px;
+                padding: 6px 10px;
+            }
+        }
+        @media (max-width: 650px) {
+            .main-container {
+                flex-direction: column;
+            }
+            .left-panel {
+                width: 100%;
+                max-height: 180px;
+                flex-shrink: 0;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+            .right-panel {
+                width: 100%;
+                max-height: 350px;
+                flex-shrink: 0;
+                border-left: none;
+                border-top: 1px solid var(--border);
+            }
+            .preview-container {
+                flex: 1;
+                min-width: auto;
+                min-height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <span class="logo"><span class="icon">🔖</span>PDF批量盖章工具</span>
+        <span class="subtitle">| 图章+公章双章支持 | 随机旋转 | 重叠检测 | 真实盖章效果 | 纸张模式 | 位置修正版</span>
+    </div>
+
+    <div class="drag-highlight" id="dragHighlight"></div>
+
+    <div class="progress-overlay" id="progressOverlay">
+        <div class="progress-text" id="progressText">正在处理...</div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar"></div></div>
+    </div>
+
+    <div class="main-container" id="mainContainer">
+        <div class="left-panel" id="leftPanel">
+            <div class="panel-header">📁 PDF文件列表 <span class="count-badge" id="fileCount">0</span></div>
+            <div class="file-list" id="fileList">
+                <div style="text-align:center;color:var(--text-secondary);padding:30px;font-size:0.8em;">拖拽PDF文件到此处<br>或点击下方按钮导入</div>
+            </div>
+            <div class="page-list-section">
+                <div class="section-title">📄 页面缩略图 <span style="color:var(--text-secondary);font-size:0.75em;">（点击切换预览）</span></div>
+                <div class="page-thumbnails" id="pageThumbnails"></div>
+            </div>
+        </div>
+
+        <div class="preview-container" id="previewContainer">
+            <div class="preview-toolbar">
+                <span class="toolbar-group">
+                    <button class="btn-sm" id="btnImportFiles" title="导入PDF文件">📥 导入PDF</button>
+                    <button class="btn-sm" id="btnClearAllFiles" title="清空所有已加载的PDF文件（保留图章和公章）">🗑 清空PDF</button>
+                    <button class="btn-sm" id="btnLoadStamp" title="加载图章图片">🖼 加载图章</button>
+                    <button class="btn-sm" id="btnLoadSeal" title="加载公章图片">🏛 加载公章</button>
+                    <button class="btn-sm" id="btnAutoDetect" title="自动为当前页检测空白区域">🔍 自动定位</button>
+                    <button class="btn-sm" id="btnAutoAll" title="自动为所有页面检测空白区域">📋 全部自动定位</button>
+                </span>
+                <span class="toolbar-sep">|</span>
+                <span class="toolbar-group">
+                    <span style="font-size:0.75em;color:var(--text-secondary);">纸张:</span>
+                    <button class="btn-sm paper-btn" id="btnPaperNone" title="不关联纸张，自由调整印章比例">📄 自定义</button>
+                    <button class="btn-sm paper-btn active-btn" id="btnPaperA3" title="模拟A3打印：印章物理尺寸=短边×比例">🖨 A3</button>
+                    <button class="btn-sm paper-btn" id="btnPaperA4" title="模拟A4打印：印章自动放大，保持与A3相同的物理尺寸">🖨 A4</button>
+                </span>
+                <span class="toolbar-sep">|</span>
+                <span class="toolbar-group">
+                    <span style="font-size:0.75em;color:var(--text-secondary);">缩放:</span>
+                    <span class="zoom-info" id="zoomInfo">100%</span>
+                    <button class="btn-sm" id="btnZoomOut">−</button>
+                    <button class="btn-sm" id="btnZoomIn">+</button>
+                    <button class="btn-sm" id="btnZoomFit">⊡ 适应</button>
+                </span>
+                <span class="toolbar-group" style="margin-left:auto;">
+                    <button class="btn-sm" id="btnPrevPage">◀</button>
+                    <input type="number" id="pageNumInput" value="1" min="1">
+                    <span style="font-size:0.75em;color:var(--text-secondary);">/ <span id="totalPages">0</span></span>
+                    <button class="btn-sm" id="btnNextPage">▶</button>
+                </span>
+            </div>
+            <div class="preview-canvas-wrapper" id="previewCanvasWrapper">
+                <div id="paperContainer">
+                    <div class="preview-inner" id="previewInner">
+                        <canvas id="pdfCanvas"></canvas>
+                        <div class="stamp-overlay" id="stampOverlay" style="display:none;">
+                            <img id="stampOverlayImg" src="" alt="图章">
+                            <span class="stamp-size-label" id="stampSizeLabel"></span>
+                        </div>
+                        <div class="stamp-overlay seal-overlay" id="sealOverlay" style="display:none;">
+                            <img id="sealOverlayImg" src="" alt="公章">
+                            <span class="stamp-size-label" id="sealSizeLabel"></span>
+                        </div>
+                        <div class="resize-handle br" id="resizeHandleBR" style="display:none;"></div>
+                        <div class="resize-handle bl" id="resizeHandleBL" style="display:none;"></div>
+                        <div class="resize-handle tr" id="resizeHandleTR" style="display:none;"></div>
+                        <div class="resize-handle tl" id="resizeHandleTL" style="display:none;"></div>
+                        <div class="resize-handle br seal-handle" id="sealResizeHandleBR" style="display:none;"></div>
+                        <div class="resize-handle bl seal-handle" id="sealResizeHandleBL" style="display:none;"></div>
+                        <div class="resize-handle tr seal-handle" id="sealResizeHandleTR" style="display:none;"></div>
+                        <div class="resize-handle tl seal-handle" id="sealResizeHandleTL" style="display:none;"></div>
+                    </div>
+                </div>
+                <div style="color:var(--text-secondary);font-size:0.9em;text-align:center;padding:40px;" id="noPreviewMsg">请导入PDF文件以查看预览</div>
+            </div>
+        </div>
+
+        <div class="right-panel" id="rightPanel">
+            <div class="section">
+                <h3>🖼 图章图片</h3>
+                <div class="stamp-upload-area" id="stampUploadArea">
+                    <span class="placeholder-text">点击或拖拽加载图章图片<br><small>（支持PNG/JPG，推荐透明PNG）</small></span>
+                </div>
+                <button class="btn btn-sm btn-warning" id="btnClearStamp" style="margin-top:6px;display:none;">清除图章</button>
+                <button class="btn btn-sm sync-btn" id="btnSyncStampSize" title="将当前图章大小同步到所有文件的所有页面" style="margin-top:4px;">📐 同步图章大小到全部</button>
+            </div>
+            <div class="section">
+                <h3>🏛 公章图片</h3>
+                <div class="stamp-upload-area" id="sealUploadArea">
+                    <span class="placeholder-text">点击或拖拽加载公章图片<br><small>（支持PNG/JPG，推荐透明PNG）</small></span>
+                </div>
+                <button class="btn btn-sm btn-warning" id="btnClearSeal" style="margin-top:6px;display:none;">清除公章</button>
+                <button class="btn btn-sm sync-btn" id="btnSyncSealSize" title="将当前公章大小同步到所有文件的所有页面" style="margin-top:4px;">📐 同步公章大小到全部</button>
+            </div>
+            <div class="section">
+                <h3>📐 图章大小设置</h3>
+                <label>图章缩放比例（相对纸张短边）<span id="stampPaperHint" style="color:#ffb830;">— A3基准</span></label>
+                <input type="range" id="stampScaleSlider" min="20" max="500" value="100" step="5">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:0.7em;color:var(--text-secondary);">20%</span>
+                    <span class="range-value" id="stampScaleValue">100%</span>
+                    <span style="font-size:0.7em;color:var(--text-secondary);">500%</span>
+                </div>
+                <small style="color:var(--text-secondary);font-size:0.65em;display:block;margin-top:2px;">物理尺寸约 <span id="stampPhysicalSize">44.6</span> mm（当前纸张模式）</small>
+            </div>
+            <div class="section">
+                <h3>📐 公章大小设置</h3>
+                <label>公章缩放比例（相对纸张短边）<span id="sealPaperHint" style="color:#88ccff;">— A3基准</span></label>
+                <input type="range" id="sealScaleSlider" min="20" max="500" value="100" step="5">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:0.7em;color:var(--text-secondary);">20%</span>
+                    <span class="range-value" id="sealScaleValue">100%</span>
+                    <span style="font-size:0.7em;color:var(--text-secondary);">500%</span>
+                </div>
+                <small style="color:var(--text-secondary);font-size:0.65em;display:block;margin-top:2px;">物理尺寸约 <span id="sealPhysicalSize">44.6</span> mm（当前纸张模式）</small>
+            </div>
+            <div class="section">
+                <h3>🔄 图章随机旋转</h3>
+                <label>随机旋转范围：±<span id="stampRotRangeVal">5</span>°（0=不旋转）</label>
+                <input type="range" id="stampRotationRange" min="0" max="30" value="5" step="1">
+                <div style="display:flex;justify-content:space-between;">
+                    <span style="font-size:0.7em;color:var(--text-secondary);">0°</span>
+                    <span style="font-size:0.7em;color:var(--text-secondary);">±30°</span>
+                </div>
+                <small style="color:var(--text-secondary);font-size:0.62em;">导出时每个页面在范围内独立随机偏转，预览可见</small>
+            </div>
+            <div class="section">
+                <h3>🔄 公章随机旋转</h3>
+                <label>随机旋转范围：±<span id="sealRotRangeVal">5</span>°（0=不旋转）</label>
+                <input type="range" id="sealRotationRange" min="0" max="30" value="5" step="1">
+                <div style="display:flex;justify-content:space-between;">
+                    <span style="font-size:0.7em;color:var(--text-secondary);">0°</span>
+                    <span style="font-size:0.7em;color:var(--text-secondary);">±30°</span>
+                </div>
+                <small style="color:var(--text-secondary);font-size:0.62em;">导出时每个页面在范围内独立随机偏转，预览可见</small>
+            </div>
+            <div class="section">
+                <h3>💧 图章透明度</h3>
+                <label>透明度：<span id="stampOpacityVal">90</span>%（100%=完全不透明）</label>
+                <input type="range" id="stampOpacitySlider" min="30" max="100" value="90" step="1">
+                <div style="display:flex;justify-content:space-between;">
+                    <span style="font-size:0.7em;color:var(--text-secondary);">30%</span>
+                    <span style="font-size:0.7em;color:var(--text-secondary);">100%</span>
+                </div>
+            </div>
+            <div class="section">
+                <h3>💧 公章透明度</h3>
+                <label>透明度：<span id="sealOpacityVal">90</span>%（100%=完全不透明）</label>
+                <input type="range" id="sealOpacitySlider" min="30" max="100" value="90" step="1">
+                <div style="display:flex;justify-content:space-between;">
+                    <span style="font-size:0.7em;color:var(--text-secondary);">30%</span>
+                    <span style="font-size:0.7em;color:var(--text-secondary);">100%</span>
+                </div>
+            </div>
+            <div class="section">
+                <h3>✨ 真实盖章效果</h3>
+                <div class="toggle-switch-wrap">
+                    <span>图章真实效果（油墨噪点+压力渐变）</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="stampRealisticToggle" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="toggle-switch-wrap" style="margin-top:4px;">
+                    <span>公章真实效果（油墨噪点+压力渐变）</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="sealRealisticToggle" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <small style="color:var(--text-secondary);font-size:0.62em;display:block;margin-top:4px;">模拟油墨渗透、压力不均、纸张纹理等真实盖章特征</small>
+            </div>
+            <div class="section">
+                <div class="overlap-alert" id="overlapAlert">⚠️ 检测到图章与公章重叠！请调整位置</div>
+            </div>
+            <div class="section">
+                <button class="btn btn-success" id="btnBatchExport" disabled>📦 批量导出压缩包</button>
+                <button class="btn btn-primary" id="btnExportCurrent" disabled style="margin-top:4px;">📄 仅导出当前文件</button>
+                <small style="display:block;text-align:center;margin-top:8px;color:var(--text-secondary);font-size:0.7em;">导出包含日志文件 | 印章大小基于当前纸张模式</small>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="hiddenPdfInput" accept=".pdf" multiple style="display:none;">
+    <input type="file" id="hiddenStampInput" accept="image/*" style="display:none;">
+    <input type="file" id="hiddenSealInput" accept="image/*" style="display:none;">
+
+    <script>
+        (function() {
+            const pdfjsLib = window['pdfjs-dist/build/pdf'];
+            if (pdfjsLib) {
+                pdfjsLib.GlobalWorkerOptions.workerSrc =
+                    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            }
+
+            // ============ 纸张尺寸常量 ============
+            const A3_SHORT_MM = 297;
+            const A4_SHORT_MM = 210;
+            const DEFAULT_STAMP_WIDTH_RATIO = 0.15;
+            const DEFAULT_STAMP_WIDTH_MM = A3_SHORT_MM * DEFAULT_STAMP_WIDTH_RATIO;
+            const MM_TO_PT = 72 / 25.4;
+            const DEFAULT_STAMP_WIDTH_PT = DEFAULT_STAMP_WIDTH_MM * MM_TO_PT;
+            const EDGE_EXCLUSION_RATIO = 0.12;
+
+            const PAPER_SHORT_MM = {
+                'none': A3_SHORT_MM,
+                'A3': A3_SHORT_MM,
+                'A4': A4_SHORT_MM,
+            };
+
+            // ============ 全局状态 ============
+            let allFilesData = [];
+            let currentFileIndex = -1;
+            let currentPageIndex = 0;
+
+            let stampImageBytes = null;
+            let stampImageDataUrl = null;
+            let stampImageAspectRatio = 1;
+            let stampRelX = 0.5;
+            let stampRelY = 0.5;
+            let stampRelW = DEFAULT_STAMP_WIDTH_RATIO;
+
+            let sealImageBytes = null;
+            let sealImageDataUrl = null;
+            let sealImageAspectRatio = 1;
+            let sealRelX = 0.85;
+            let sealRelY = 0.92;
+            let sealRelW = DEFAULT_STAMP_WIDTH_RATIO;
+
+            let paperMode = 'A3';
+
+            let stampRotationRange = 5;
+            let sealRotationRange = 5;
+            let stampOpacity = 0.9;
+            let sealOpacity = 0.9;
+            let stampRealisticEffect = true;
+            let sealRealisticEffect = true;
+
+            let previewZoom = 1.0;
+            let previewRenderTask = null;
+
+            let isDraggingStamp = false;
+            let isResizingStamp = false;
+            let activeOverlayType = null;
+            let resizeHandleActive = null;
+            let dragStartX = 0,
+                dragStartY = 0;
+            let stampStartLeft = 0,
+                stampStartTop = 0,
+                stampStartWidth = 0,
+                stampStartHeight = 0;
+
+            const $ = (sel) => document.querySelector(sel);
+            const domFileList = $('#fileList');
+            const domPageThumbnails = $('#pageThumbnails');
+            const domFileCount = $('#fileCount');
+            const domPdfCanvas = $('#pdfCanvas');
+            const domPreviewInner = $('#previewInner');
+            const domPaperContainer = $('#paperContainer');
+            const domStampOverlay = $('#stampOverlay');
+            const domStampOverlayImg = $('#stampOverlayImg');
+            const domStampSizeLabel = $('#stampSizeLabel');
+            const domSealOverlay = $('#sealOverlay');
+            const domSealOverlayImg = $('#sealOverlayImg');
+            const domSealSizeLabel = $('#sealSizeLabel');
+            const domResizeHandleBR = $('#resizeHandleBR');
+            const domResizeHandleBL = $('#resizeHandleBL');
+            const domResizeHandleTR = $('#resizeHandleTR');
+            const domResizeHandleTL = $('#resizeHandleTL');
+            const domSealResizeHandleBR = $('#sealResizeHandleBR');
+            const domSealResizeHandleBL = $('#sealResizeHandleBL');
+            const domSealResizeHandleTR = $('#sealResizeHandleTR');
+            const domSealResizeHandleTL = $('#sealResizeHandleTL');
+            const domPreviewCanvasWrapper = $('#previewCanvasWrapper');
+            const domNoPreviewMsg = $('#noPreviewMsg');
+            const domZoomInfo = $('#zoomInfo');
+            const domPageNumInput = $('#pageNumInput');
+            const domTotalPages = $('#totalPages');
+            const domStampUploadArea = $('#stampUploadArea');
+            const domStampScaleSlider = $('#stampScaleSlider');
+            const domStampScaleValue = $('#stampScaleValue');
+            const domSealUploadArea = $('#sealUploadArea');
+            const domSealScaleSlider = $('#sealScaleSlider');
+            const domSealScaleValue = $('#sealScaleValue');
+            const domBtnClearStamp = $('#btnClearStamp');
+            const domBtnClearSeal = $('#btnClearSeal');
+            const domBtnBatchExport = $('#btnBatchExport');
+            const domBtnExportCurrent = $('#btnExportCurrent');
+            const domDragHighlight = $('#dragHighlight');
+            const domProgressOverlay = $('#progressOverlay');
+            const domProgressBar = $('#progressBar');
+            const domProgressText = $('#progressText');
+            const domBtnSyncStampSize = $('#btnSyncStampSize');
+            const domBtnSyncSealSize = $('#btnSyncSealSize');
+            const domStampPaperHint = $('#stampPaperHint');
+            const domSealPaperHint = $('#sealPaperHint');
+            const domStampPhysicalSize = $('#stampPhysicalSize');
+            const domSealPhysicalSize = $('#sealPhysicalSize');
+            const domOverlapAlert = $('#overlapAlert');
+
+            const domStampRotationRange = $('#stampRotationRange');
+            const domStampRotRangeVal = $('#stampRotRangeVal');
+            const domSealRotationRange = $('#sealRotationRange');
+            const domSealRotRangeVal = $('#sealRotRangeVal');
+            const domStampOpacitySlider = $('#stampOpacitySlider');
+            const domStampOpacityVal = $('#stampOpacityVal');
+            const domSealOpacitySlider = $('#sealOpacitySlider');
+            const domSealOpacityVal = $('#sealOpacityVal');
+            const domStampRealisticToggle = $('#stampRealisticToggle');
+            const domSealRealisticToggle = $('#sealRealisticToggle');
+
+            const btnPaperNone = $('#btnPaperNone');
+            const btnPaperA3 = $('#btnPaperA3');
+            const btnPaperA4 = $('#btnPaperA4');
+
+            function showToast(msg, type = 'info') {
+                const toast = document.createElement('div');
+                toast.className = `toast ${type}`;
+                toast.textContent = msg;
+                document.body.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.4s';
+                    setTimeout(() => toast.remove(), 400);
+                }, 2200);
+            }
+
+            function showProgress(text, percent) {
+                domProgressOverlay.classList.add('active');
+                domProgressText.textContent = text;
+                domProgressBar.style.width = percent + '%';
+            }
+
+            function hideProgress() {
+                domProgressOverlay.classList.remove('active');
+                domProgressBar.style.width = '0%';
+            }
+
+            function yieldToBrowser() {
+                return new Promise(resolve => setTimeout(resolve, 0));
+            }
+
+            function getOverlayRect(overlay) {
+                if (!overlay || overlay.style.display === 'none') return null;
+                const left = parseFloat(overlay.style.left) || 0;
+                const top = parseFloat(overlay.style.top) || 0;
+                const width = parseFloat(overlay.style.width) || 0;
+                const height = parseFloat(overlay.style.height) || 0;
+                if (width <= 0 || height <= 0) return null;
+                return { left, top, right: left + width, bottom: top + height, width, height };
+            }
+
+            function checkStampOverlap() {
+                const stampRect = getOverlayRect(domStampOverlay);
+                const sealRect = getOverlayRect(domSealOverlay);
+                if (!stampRect || !sealRect) {
+                    domStampOverlay.classList.remove('overlap-warning');
+                    domSealOverlay.classList.remove('overlap-warning');
+                    domOverlapAlert.classList.remove('visible');
+                    return false;
+                }
+                const overlap = !(
+                    stampRect.right <= sealRect.left ||
+                    stampRect.left >= sealRect.right ||
+                    stampRect.bottom <= sealRect.top ||
+                    stampRect.top >= sealRect.bottom
+                );
+                if (overlap) {
+                    domStampOverlay.classList.add('overlap-warning');
+                    domSealOverlay.classList.add('overlap-warning');
+                    domOverlapAlert.classList.add('visible');
+                } else {
+                    domStampOverlay.classList.remove('overlap-warning');
+                    domSealOverlay.classList.remove('overlap-warning');
+                    domOverlapAlert.classList.remove('visible');
+                }
+                return overlap;
+            }
+
+            async function applyRealisticEffect(imageBytes) {
+                return new Promise((resolve, reject) => {
+                    const blob = new Blob([imageBytes], { type: 'image/png' });
+                    const url = URL.createObjectURL(blob);
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.naturalWidth;
+                        canvas.height = img.naturalHeight;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        URL.revokeObjectURL(url);
+
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const pixels = imageData.data;
+                        const cx = canvas.width / 2;
+                        const cy = canvas.height / 2;
+                        const maxDist = Math.sqrt(cx * cx + cy * cy);
+
+                        for (let i = 0; i < pixels.length; i += 4) {
+                            const r = pixels[i];
+                            const g = pixels[i + 1];
+                            const b = pixels[i + 2];
+                            const a = pixels[i + 3];
+
+                            if (a < 5) continue;
+
+                            const px = (i / 4) % canvas.width;
+                            const py = Math.floor((i / 4) / canvas.width);
+                            const dist = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+                            const distRatio = Math.min(1, dist / maxDist);
+
+                            const pressureFactor = 1.0 - distRatio * 0.12;
+                            const noise = (Math.random() - 0.5) * 30;
+                            const alphaNoise = (Math.random() - 0.5) * 0.12;
+                            const colorShift = (Math.random() - 0.5) * 8;
+
+                            const newAlpha = Math.min(255, Math.max(0, (a / 255) * (pressureFactor + alphaNoise) * 255));
+                            pixels[i] = Math.min(255, Math.max(0, r + noise * 0.3 + colorShift));
+                            pixels[i + 1] = Math.min(255, Math.max(0, g + noise * 0.2 + colorShift * 0.7));
+                            pixels[i + 2] = Math.min(255, Math.max(0, b + noise * 0.15 + colorShift * 0.5));
+                            pixels[i + 3] = Math.round(newAlpha);
+
+                            const alphaNorm = a / 255;
+                            if (alphaNorm > 0.2 && alphaNorm < 0.8) {
+                                const edgeNoise = (Math.random() - 0.5) * 18;
+                                pixels[i + 3] = Math.min(255, Math.max(0, pixels[i + 3] + edgeNoise));
+                            }
+                        }
+
+                        ctx.putImageData(imageData, 0, 0);
+
+                        canvas.toBlob(function(processedBlob) {
+                            processedBlob.arrayBuffer().then(function(buf) {
+                                resolve(new Uint8Array(buf));
+                            }).catch(reject);
+                        }, 'image/png');
+                    };
+                    img.onerror = function() {
+                        URL.revokeObjectURL(url);
+                        resolve(imageBytes);
+                    };
+                    img.src = url;
+                });
+            }
+
+            function updateUIState() {
+                const hasFiles = allFilesData.length > 0;
+                const hasStamp = stampImageBytes !== null;
+                const hasSeal = sealImageBytes !== null;
+                const hasCurrentFile = currentFileIndex >= 0 && currentFileIndex < allFilesData.length;
+                domBtnBatchExport.disabled = !(hasFiles && (hasStamp || hasSeal));
+                domBtnExportCurrent.disabled = !(hasCurrentFile && (hasStamp || hasSeal));
+                domBtnClearStamp.style.display = hasStamp ? 'block' : 'none';
+                domBtnClearSeal.style.display = hasSeal ? 'block' : 'none';
+                domFileCount.textContent = allFilesData.length;
+                domBtnSyncStampSize.disabled = !(hasFiles && hasStamp && hasCurrentFile);
+                domBtnSyncSealSize.disabled = !(hasFiles && hasSeal && hasCurrentFile);
+                updatePaperModeUI();
+            }
+
+            function updatePaperModeUI() {
+                btnPaperNone.classList.toggle('active-btn', paperMode === 'none');
+                btnPaperA3.classList.toggle('active-btn', paperMode === 'A3');
+                btnPaperA4.classList.toggle('active-btn', paperMode === 'A4');
+
+                const shortMM = PAPER_SHORT_MM[paperMode];
+                const stampPhysMM = (stampRelW * shortMM).toFixed(1);
+                const sealPhysMM = (sealRelW * shortMM).toFixed(1);
+                domStampPhysicalSize.textContent = stampPhysMM;
+                domSealPhysicalSize.textContent = sealPhysMM;
+
+                if (paperMode === 'none') {
+                    domStampPaperHint.textContent = '— 自定义（不关联纸张）';
+                    domStampPaperHint.style.color = '#d9a84a';
+                    domSealPaperHint.textContent = '— 自定义（不关联纸张）';
+                    domSealPaperHint.style.color = '#d9a84a';
+                } else if (paperMode === 'A3') {
+                    domStampPaperHint.textContent = '— A3纸张基准（短边297mm）';
+                    domStampPaperHint.style.color = '#ffb830';
+                    domSealPaperHint.textContent = '— A3纸张基准（短边297mm）';
+                    domSealPaperHint.style.color = '#88ccff';
+                } else if (paperMode === 'A4') {
+                    domStampPaperHint.textContent = '— A4纸张基准（短边210mm，已自动放大）';
+                    domStampPaperHint.style.color = '#ff9966';
+                    domSealPaperHint.textContent = '— A4纸张基准（短边210mm，已自动放大）';
+                    domSealPaperHint.style.color = '#ff9966';
+                }
+            }
+
+            function getCurrentPageData() {
+                if (currentFileIndex < 0 || currentFileIndex >= allFilesData.length) return null;
+                const fd = allFilesData[currentFileIndex];
+                if (currentPageIndex < 0 || currentPageIndex >= fd.pages.length) return null;
+                return fd.pages[currentPageIndex];
+            }
+
+            function getCurrentFileData() {
+                if (currentFileIndex < 0 || currentFileIndex >= allFilesData.length) return null;
+                return allFilesData[currentFileIndex];
+            }
+
+            function randomRotation(rangeDeg) {
+                if (rangeDeg <= 0) return 0;
+                return (Math.random() * 2 - 1) * rangeDeg;
+            }
+
+            // 为页面数据预生成随机旋转角度（如果还没有）
+            function ensurePageRotations(pd) {
+                if (pd._stampRotation === null || pd._stampRotation === undefined) {
+                    pd._stampRotation = randomRotation(stampRotationRange);
+                }
+                if (pd._sealRotation === null || pd._sealRotation === undefined) {
+                    pd._sealRotation = randomRotation(sealRotationRange);
+                }
+            }
+
+            async function loadStampImage(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = async function(e) {
+                        const dataUrl = e.target.result;
+                        const img = new Image();
+                        img.onload = async function() {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = img.naturalWidth;
+                            canvas.height = img.naturalHeight;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0);
+                            canvas.toBlob(async function(blob) {
+                                const arrayBuffer = await blob.arrayBuffer();
+                                const pngBytes = new Uint8Array(arrayBuffer);
+                                resolve({
+                                    pngBytes,
+                                    dataUrl,
+                                    width: img.naturalWidth,
+                                    height: img.naturalHeight,
+                                    aspectRatio: img.naturalWidth / img.naturalHeight
+                                });
+                            }, 'image/png');
+                        };
+                        img.onerror = reject;
+                        img.src = dataUrl;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            function setStampImage(stampData) {
+                stampImageBytes = stampData.pngBytes;
+                stampImageDataUrl = stampData.dataUrl;
+                stampImageAspectRatio = stampData.aspectRatio;
+                stampRelW = DEFAULT_STAMP_WIDTH_RATIO;
+                domStampScaleSlider.value = 100;
+                domStampScaleValue.textContent = '100%';
+                domStampUploadArea.classList.add('has-image');
+                domStampUploadArea.innerHTML =
+                    `<img src="${stampImageDataUrl}" alt="图章预览" style="max-width:100%;max-height:100px;">`;
+                domBtnClearStamp.style.display = 'block';
+                updateStampOverlay('stamp');
+                updateUIState();
+                showToast('图章图片已加载', 'success');
+            }
+
+            function setSealImage(sealData) {
+                sealImageBytes = sealData.pngBytes;
+                sealImageDataUrl = sealData.dataUrl;
+                sealImageAspectRatio = sealData.aspectRatio;
+                sealRelW = DEFAULT_STAMP_WIDTH_RATIO;
+                domSealScaleSlider.value = 100;
+                domSealScaleValue.textContent = '100%';
+                domSealUploadArea.classList.add('has-image');
+                domSealUploadArea.innerHTML =
+                    `<img src="${sealImageDataUrl}" alt="公章预览" style="max-width:100%;max-height:100px;">`;
+                domBtnClearSeal.style.display = 'block';
+                updateStampOverlay('seal');
+                updateUIState();
+                showToast('公章图片已加载', 'success');
+            }
+
+            function clearStampImage() {
+                stampImageBytes = null;
+                stampImageDataUrl = null;
+                stampImageAspectRatio = 1;
+                domStampUploadArea.classList.remove('has-image');
+                domStampUploadArea.innerHTML =
+                    '<span class="placeholder-text">点击或拖拽加载图章图片<br><small>（支持PNG/JPG，推荐透明PNG）</small></span>';
+                domBtnClearStamp.style.display = 'none';
+                domStampOverlay.style.display = 'none';
+                domResizeHandleBR.style.display = 'none';
+                domResizeHandleBL.style.display = 'none';
+                domResizeHandleTR.style.display = 'none';
+                domResizeHandleTL.style.display = 'none';
+                domStampOverlay.classList.remove('overlap-warning');
+                domSealOverlay.classList.remove('overlap-warning');
+                domOverlapAlert.classList.remove('visible');
+                updateUIState();
+                showToast('图章已清除', 'info');
+            }
+
+            function clearSealImage() {
+                sealImageBytes = null;
+                sealImageDataUrl = null;
+                sealImageAspectRatio = 1;
+                domSealUploadArea.classList.remove('has-image');
+                domSealUploadArea.innerHTML =
+                    '<span class="placeholder-text">点击或拖拽加载公章图片<br><small>（支持PNG/JPG，推荐透明PNG）</small></span>';
+                domBtnClearSeal.style.display = 'none';
+                domSealOverlay.style.display = 'none';
+                domSealResizeHandleBR.style.display = 'none';
+                domSealResizeHandleBL.style.display = 'none';
+                domSealResizeHandleTR.style.display = 'none';
+                domSealResizeHandleTL.style.display = 'none';
+                domStampOverlay.classList.remove('overlap-warning');
+                domSealOverlay.classList.remove('overlap-warning');
+                domOverlapAlert.classList.remove('visible');
+                updateUIState();
+                showToast('公章已清除', 'info');
+            }
+
+            async function loadPdfFile(file) {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfLibBytes = new Uint8Array(arrayBuffer);
+                const pdfJsDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+                const pageCount = pdfJsDoc.numPages;
+                const pages = [];
+                for (let i = 0; i < pageCount; i++) {
+                    const page = await pdfJsDoc.getPage(i + 1);
+                    const viewport = page.getViewport({ scale: 1 });
+                    const isLandscape = viewport.width > viewport.height;
+                    const visualW_pt = viewport.width;
+                    const visualH_pt = viewport.height;
+                    pages.push({
+                        pageIndex: i,
+                        stampRelX: 0.8,
+                        stampRelY: 0.85,
+                        sealRelX: 0.85,
+                        sealRelY: 0.92,
+                        stampScale: 1.0,
+                        sealScale: 1.0,
+                        isLandscape,
+                        visualW_pt,
+                        visualH_pt,
+                        _stampRotation: null,
+                        _sealRotation: null,
+                    });
+                }
+                return {
+                    id: Date.now() + Math.random(),
+                    name: file.name,
+                    pdfJsDoc,
+                    pdfLibBytes,
+                    pageCount,
+                    pages,
+                };
+            }
+
+            async function detectStampPositions(pdfJsPage, isLandscape) {
+                try {
+                    const scale = 1.2;
+                    const viewport = pdfJsPage.getViewport({ scale });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    await pdfJsPage.render({ canvasContext: ctx, viewport }).promise;
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const pixels = imageData.data;
+                    const w = canvas.width;
+                    const h = canvas.height;
+
+                    const shortSide = Math.min(w, h);
+                    const stampW = shortSide * DEFAULT_STAMP_WIDTH_RATIO;
+                    const stampH = stampW / (stampImageAspectRatio || 1);
+                    const sealW = shortSide * DEFAULT_STAMP_WIDTH_RATIO;
+                    const sealH = sealW / (sealImageAspectRatio || 1);
+                    const edgeX = w * EDGE_EXCLUSION_RATIO;
+                    const edgeY = h * EDGE_EXCLUSION_RATIO;
+                    const step = Math.max(10, Math.floor(shortSide / 40));
+
+                    let bestStampScore = -Infinity;
+                    let bestStampX = w * 0.8;
+                    let bestStampY = h * 0.85;
+                    for (let cy = edgeY + stampH / 2; cy <= h - edgeY - stampH / 2; cy += step) {
+                        for (let cx = edgeX + stampW / 2; cx <= w - edgeX - stampW / 2; cx += step) {
+                            const score = computeWhitenessScore(pixels, w, h, cx, cy, stampW, stampH);
+                            if (score > bestStampScore) {
+                                bestStampScore = score;
+                                bestStampX = cx;
+                                bestStampY = cy;
+                            }
+                        }
+                    }
+
+                    let bestSealScore = -Infinity;
+                    let bestSealX = w * 0.85;
+                    let bestSealY = h * 0.92;
+                    const stampLeft = bestStampX - stampW / 2;
+                    const stampRight = bestStampX + stampW / 2;
+                    const stampTop = bestStampY - stampH / 2;
+                    const stampBottom = bestStampY + stampH / 2;
+                    const safetyMargin = Math.max(stampW, sealW) * 0.35;
+                    const safeStampLeft = stampLeft - safetyMargin;
+                    const safeStampRight = stampRight + safetyMargin;
+                    const safeStampTop = stampTop - safetyMargin;
+                    const safeStampBottom = stampBottom + safetyMargin;
+                    for (let cy = edgeY + sealH / 2; cy <= h - edgeY - sealH / 2; cy += step) {
+                        for (let cx = edgeX + sealW / 2; cx <= w - edgeX - sealW / 2; cx += step) {
+                            const sealLeft = cx - sealW / 2;
+                            const sealRight = cx + sealW / 2;
+                            const sealTop = cy - sealH / 2;
+                            const sealBottom = cy + sealH / 2;
+                            if (!(sealRight < safeStampLeft || sealLeft > safeStampRight || sealBottom <
+                                    safeStampTop || sealTop > safeStampBottom)) {
+                                continue;
+                            }
+                            const score = computeWhitenessScore(pixels, w, h, cx, cy, sealW, sealH);
+                            const rightBias = (cx / w) * 0.6 + (cy / h) * 0.4;
+                            const combined = score + rightBias * 50;
+                            if (combined > bestSealScore) {
+                                bestSealScore = combined;
+                                bestSealX = cx;
+                                bestSealY = cy;
+                            }
+                        }
+                    }
+                    if (bestSealScore === -Infinity) {
+                        bestSealX = w * 0.85;
+                        bestSealY = h * 0.92;
+                    }
+
+                    return {
+                        stampX: Math.max(0.05, Math.min(0.95, bestStampX / w)),
+                        stampY: Math.max(0.05, Math.min(0.95, bestStampY / h)),
+                        sealX: Math.max(0.05, Math.min(0.95, bestSealX / w)),
+                        sealY: Math.max(0.05, Math.min(0.95, bestSealY / h)),
+                    };
+                } catch (e) {
+                    console.warn('自动检测失败', e);
+                    return { stampX: 0.8, stampY: 0.85, sealX: 0.85, sealY: 0.92 };
+                }
+            }
+
+            function computeWhitenessScore(pixels, w, h, cx, cy, boxW, boxH) {
+                const x0 = Math.floor(cx - boxW / 2);
+                const y0 = Math.floor(cy - boxH / 2);
+                const x1 = Math.floor(cx + boxW / 2);
+                const y1 = Math.floor(cy + boxH / 2);
+                let sumB = 0,
+                    cnt = 0,
+                    nonWhite = 0;
+                const sampleStep = 4;
+                for (let y = y0; y < y1; y += sampleStep) {
+                    for (let x = x0; x < x1; x += sampleStep) {
+                        if (x < 0 || x >= w || y < 0 || y >= h) continue;
+                        const idx = (y * w + x) * 4;
+                        const b = 0.299 * pixels[idx] + 0.587 * pixels[idx + 1] + 0.114 * pixels[idx + 2];
+                        sumB += b;
+                        cnt++;
+                        if (b < 245) nonWhite++;
+                    }
+                }
+                if (cnt === 0) return -9999;
+                const mean = sumB / cnt;
+                const nonWhiteRatio = nonWhite / cnt;
+                return mean - nonWhiteRatio * 800;
+            }
+
+            async function addFiles(files) {
+                if (!files || files.length === 0) return;
+                showProgress('正在加载PDF文件...', 10);
+                const pdfFiles = Array.from(files).filter(f => f.type === 'application/pdf' || f.name.toLowerCase()
+                    .endsWith('.pdf'));
+                if (pdfFiles.length === 0) {
+                    showToast('未检测到PDF文件', 'warning');
+                    hideProgress();
+                    return;
+                }
+                const total = pdfFiles.length;
+                let loaded = 0;
+                for (const file of pdfFiles) {
+                    try {
+                        const fileData = await loadPdfFile(file);
+                        allFilesData.push(fileData);
+                        loaded++;
+                        showProgress(`加载中... (${loaded}/${total})`, 10 + (loaded / total) * 70);
+                        await yieldToBrowser();
+                    } catch (e) {
+                        console.error('加载失败:', file.name, e);
+                        showToast(`加载失败: ${file.name}`, 'error');
+                    }
+                }
+                if (allFilesData.length > 0 && currentFileIndex < 0) {
+                    currentFileIndex = 0;
+                    currentPageIndex = 0;
+                }
+                refreshFileList();
+                refreshPageThumbnails();
+                await renderCurrentPreview();
+                updateUIState();
+                hideProgress();
+                if (loaded > 0) showToast(`成功加载 ${loaded} 个PDF文件`, 'success');
+            }
+
+            function removeFile(fileId) {
+                const idx = allFilesData.findIndex(f => f.id === fileId);
+                if (idx < 0) return;
+                allFilesData.splice(idx, 1);
+                if (allFilesData.length === 0) {
+                    currentFileIndex = -1;
+                    currentPageIndex = 0;
+                    clearPreview();
+                    refreshFileList();          
+                    refreshPageThumbnails(); 
+                } else {
+                    if (currentFileIndex >= allFilesData.length) currentFileIndex = allFilesData.length - 1;
+                    if (currentFileIndex === idx && currentFileIndex >= allFilesData.length) currentFileIndex = Math
+                        .max(0, allFilesData.length - 1);
+                    refreshFileList();
+                    refreshPageThumbnails();
+                    renderCurrentPreview();
+                }
+                updateUIState();
+                showToast('文件已移除', 'info');
+            }
+
+            function refreshFileList() {
+                if (allFilesData.length === 0) {
+                    domFileList.innerHTML =
+                        '<div style="text-align:center;color:var(--text-secondary);padding:30px;font-size:0.8em;">拖拽PDF文件到此处<br>或点击"导入PDF"按钮</div>';
+                } else {
+                    domFileList.innerHTML = allFilesData.map((fd, idx) => {
+                        const isActive = idx === currentFileIndex;
+                        return `<div class="file-item ${isActive ? 'active' : ''}" data-file-id="${fd.id}" data-index="${idx}">
+                            <div class="file-icon">PDF</div>
+                            <div class="file-info">
+                                <div class="file-name" title="${escapeHtml(fd.name)}">${escapeHtml(fd.name)}</div>
+                                <div class="file-meta">${fd.pageCount} 页</div>
+                            </div>
+                            <button class="remove-btn" data-remove="${fd.id}">✕</button>
+                        </div>`;
+                    }).join('');
+                }
+                domFileList.querySelectorAll('.file-item').forEach(item => {
+                    item.addEventListener('click', function(e) {
+                        if (e.target.closest('.remove-btn')) return;
+                        const idx = parseInt(this.dataset.index);
+                        currentFileIndex = idx;
+                        currentPageIndex = 0;
+                        refreshFileList();
+                        refreshPageThumbnails();
+                        renderCurrentPreview();
+                        updateUIState();
+                    });
+                });
+                domFileList.querySelectorAll('.remove-btn').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        removeFile(parseFloat(this.dataset.remove));
+                    });
+                });
+            }
+
+            function refreshPageThumbnails() {
+                const fd = getCurrentFileData();
+                if (!fd) {
+                    domPageThumbnails.innerHTML =
+                        '<div style="color:var(--text-secondary);font-size:0.7em;padding:10px;">暂无页面</div>';
+                    domTotalPages.textContent = '0';
+                    return;
+                }
+                domTotalPages.textContent = fd.pageCount;
+                domPageNumInput.max = fd.pageCount;
+                domPageNumInput.value = currentPageIndex + 1;
+                let html = '';
+                for (let i = 0; i < fd.pageCount; i++) {
+                    html += `<div class="page-thumb ${i === currentPageIndex ? 'active' : ''}" data-page="${i}">
+                        <canvas class="thumb-canvas" id="thumbCanvas${i}"></canvas>
+                        <span class="page-num">${i+1}</span>
+                        <span class="stamp-indicator"></span>
+                    </div>`;
+                }
+                domPageThumbnails.innerHTML = html;
+                domPageThumbnails.querySelectorAll('.page-thumb').forEach(thumb => {
+                    thumb.addEventListener('click', function() {
+                        const p = parseInt(this.dataset.page);
+                        if (p >= 0 && p < fd.pageCount) {
+                            currentPageIndex = p;
+                            refreshPageThumbnails();
+                            renderCurrentPreview();
+                        }
+                    });
+                });
+                renderThumbnails(fd);
+            }
+
+            async function renderThumbnails(fd) {
+                for (let i = 0; i < fd.pageCount; i++) {
+                    const canvas = document.getElementById('thumbCanvas' + i);
+                    if (!canvas) continue;
+                    try {
+                        const page = await fd.pdfJsDoc.getPage(i + 1);
+                        const vp = page.getViewport({ scale: 0.25 });
+                        canvas.width = vp.width;
+                        canvas.height = vp.height;
+                        const ctx = canvas.getContext('2d');
+                        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                    } catch (e) { console.warn('缩略图渲染失败', e); }
+                }
+            }
+
+            function clearPreview() {
+                domPdfCanvas.width = 0;
+                domPdfCanvas.height = 0;
+                domPdfCanvas.style.display = 'none';
+                domStampOverlay.style.display = 'none';
+                domSealOverlay.style.display = 'none';
+                domResizeHandleBR.style.display = 'none';
+                domResizeHandleBL.style.display = 'none';
+                domResizeHandleTR.style.display = 'none';
+                domResizeHandleTL.style.display = 'none';
+                domSealResizeHandleBR.style.display = 'none';
+                domSealResizeHandleBL.style.display = 'none';
+                domSealResizeHandleTR.style.display = 'none';
+                domSealResizeHandleTL.style.display = 'none';
+                domNoPreviewMsg.style.display = 'block';
+                domTotalPages.textContent = '0';
+                domPageNumInput.value = '0';
+                domPreviewInner.style.width = 'auto';
+                domPreviewInner.style.height = 'auto';
+                domPaperContainer.classList.remove('simulating');
+                domPaperContainer.style.position = 'relative';
+                domPaperContainer.style.width = 'auto';
+                domPaperContainer.style.height = 'auto';
+                domPaperContainer.style.left = 'auto';
+                domPaperContainer.style.top = 'auto';
+                domPreviewInner.style.position = 'relative';
+                domPreviewInner.style.left = '0px';
+                domPreviewInner.style.top = '0px';
+                domStampOverlay.classList.remove('overlap-warning');
+                domSealOverlay.classList.remove('overlap-warning');
+                domOverlapAlert.classList.remove('visible');
+            }
+
+            async function renderCurrentPreview() {
+                if (previewRenderTask) { try { previewRenderTask.cancel(); } catch (e) {} previewRenderTask = null; }
+                const fd = getCurrentFileData();
+                if (!fd) { clearPreview(); return; }
+                if (currentPageIndex < 0 || currentPageIndex >= fd.pageCount) currentPageIndex = 0;
+
+                // 为当前页面预生成随机旋转角度
+                const pd = getCurrentPageData();
+                if (pd) {
+                    ensurePageRotations(pd);
+                }
+
+                domPageNumInput.value = currentPageIndex + 1;
+                domTotalPages.textContent = fd.pageCount;
+                domNoPreviewMsg.style.display = 'none';
+                domPdfCanvas.style.display = 'block';
+
+                const baseScale = 1.8;
+                const renderScale = baseScale * previewZoom;
+
+                domPaperContainer.classList.remove('simulating');
+                domPaperContainer.style.position = 'relative';
+                domPaperContainer.style.width = 'auto';
+                domPaperContainer.style.height = 'auto';
+                domPaperContainer.style.left = 'auto';
+                domPaperContainer.style.top = 'auto';
+                domPreviewInner.style.position = 'relative';
+                domPreviewInner.style.left = '0px';
+                domPreviewInner.style.top = '0px';
+
+                const page = await fd.pdfJsDoc.getPage(currentPageIndex + 1);
+                const viewport = page.getViewport({ scale: renderScale });
+                domPdfCanvas.width = viewport.width;
+                domPdfCanvas.height = viewport.height;
+                domPdfCanvas.style.width = viewport.width + 'px';
+                domPdfCanvas.style.height = viewport.height + 'px';
+                domPreviewInner.style.width = viewport.width + 'px';
+                domPreviewInner.style.height = viewport.height + 'px';
+
+                const ctx = domPdfCanvas.getContext('2d');
+                previewRenderTask = page.render({ canvasContext: ctx, viewport });
+                await previewRenderTask.promise;
+                previewRenderTask = null;
+
+                syncOverlaysFromPageData();
+                updateStampOverlay('stamp');
+                updateStampOverlay('seal');
+                applyPreviewOpacity();
+                checkStampOverlap();
+                domZoomInfo.textContent = Math.round(previewZoom * 100) + '%';
+                updatePaperModeUI();
+                refreshPageThumbnailsSilent();
+            }
+
+            function applyPreviewOpacity() {
+                if (stampImageDataUrl) {
+                    domStampOverlayImg.style.opacity = stampOpacity;
+                }
+                if (sealImageDataUrl) {
+                    domSealOverlayImg.style.opacity = sealOpacity;
+                }
+            }
+
+            function refreshPageThumbnailsSilent() {
+                const fd = getCurrentFileData();
+                if (!fd) return;
+                domTotalPages.textContent = fd.pageCount;
+                domPageNumInput.value = currentPageIndex + 1;
+                domPageThumbnails.querySelectorAll('.page-thumb').forEach((t, i) => t.classList.toggle('active', i ===
+                    currentPageIndex));
+            }
+
+            function syncOverlaysFromPageData() {
+                const pd = getCurrentPageData();
+                if (pd) {
+                    stampRelX = pd.stampRelX;
+                    stampRelY = pd.stampRelY;
+                    stampRelW = DEFAULT_STAMP_WIDTH_RATIO * (pd.stampScale || 1);
+                    sealRelX = pd.sealRelX;
+                    sealRelY = pd.sealRelY;
+                    sealRelW = DEFAULT_STAMP_WIDTH_RATIO * (pd.sealScale || 1);
+                }
+            }
+
+            function saveOverlaysToPageData() {
+                const pd = getCurrentPageData();
+                if (pd) {
+                    pd.stampRelX = stampRelX;
+                    pd.stampRelY = stampRelY;
+                    pd.stampScale = stampRelW / DEFAULT_STAMP_WIDTH_RATIO;
+                    pd.sealRelX = sealRelX;
+                    pd.sealRelY = sealRelY;
+                    pd.sealScale = sealRelW / DEFAULT_STAMP_WIDTH_RATIO;
+                }
+            }
+
+            function updateStampOverlay(type) {
+                const isStamp = type === 'stamp';
+                const overlay = isStamp ? domStampOverlay : domSealOverlay;
+                const imgEl = isStamp ? domStampOverlayImg : domSealOverlayImg;
+                const dataUrl = isStamp ? stampImageDataUrl : sealImageDataUrl;
+                const handles = isStamp ? [domResizeHandleBR, domResizeHandleBL, domResizeHandleTR, domResizeHandleTL] :
+                    [domSealResizeHandleBR, domSealResizeHandleBL, domSealResizeHandleTR, domSealResizeHandleTL];
+                if (!dataUrl || currentFileIndex < 0) {
+                    overlay.style.display = 'none';
+                    handles.forEach(h => h.style.display = 'none');
+                    return;
+                }
+                imgEl.src = dataUrl;
+                imgEl.style.opacity = isStamp ? stampOpacity : sealOpacity;
+                overlay.style.display = 'flex';
+                handles.forEach(h => h.style.display = 'block');
+                updateOverlayPosition(type);
+            }
+
+            function clampCurrentOverlayDataToCanvas(type) {
+                const isStamp = type === 'stamp';
+                const aspect = isStamp ? stampImageAspectRatio : sealImageAspectRatio;
+
+                const canvasW = domPdfCanvas.width;
+                const canvasH = domPdfCanvas.height;
+                if (canvasW <= 0 || canvasH <= 0) return;
+
+                const pd = getCurrentPageData();
+                if (!pd) return;
+
+                let relX = isStamp ? stampRelX : sealRelX;
+                let relY = isStamp ? stampRelY : sealRelY;
+                let relW = isStamp ? stampRelW : sealRelW;
+
+                const shortSideCanvas = pd.isLandscape ? canvasH : canvasW;
+                const boxW = shortSideCanvas * relW;
+                const boxH = boxW / aspect;
+
+                const halfW = boxW / 2;
+                const halfH = boxH / 2;
+
+                const cx = relX * canvasW;
+                const cy = relY * canvasH;
+
+                const fixedCx = Math.max(halfW, Math.min(canvasW - halfW, cx));
+                const fixedCy = Math.max(halfH, Math.min(canvasH - halfH, cy));
+
+                if (isStamp) {
+                    stampRelX = fixedCx / canvasW;
+                    stampRelY = fixedCy / canvasH;
+                } else {
+                    sealRelX = fixedCx / canvasW;
+                    sealRelY = fixedCy / canvasH;
+                }
+
+                saveOverlaysToPageData();
+            }
+
+            function updateOverlayPosition(type) {
+                const isStamp = type === 'stamp';
+                const overlay = isStamp ? domStampOverlay : domSealOverlay;
+                const label = isStamp ? domStampSizeLabel : domSealSizeLabel;
+                const fd = getCurrentFileData();
+                const pd = getCurrentPageData();
+                if (!fd || !pd) return;
+                const canvasW = domPdfCanvas.width;
+                const canvasH = domPdfCanvas.height;
+                if (canvasW <= 0 || canvasH <= 0) return;
+
+                const relX = isStamp ? stampRelX : sealRelX;
+                const relY = isStamp ? stampRelY : sealRelY;
+                const relW = isStamp ? stampRelW : sealRelW;
+                const aspect = isStamp ? stampImageAspectRatio : sealImageAspectRatio;
+
+                const shortSideCanvas = pd.isLandscape ? canvasH : canvasW;
+                const stampW_px = shortSideCanvas * relW;
+                const stampH_px = stampW_px / aspect;
+                let left = relX * canvasW - stampW_px / 2;
+                let top = relY * canvasH - stampH_px / 2;
+
+                left = Math.max(0, Math.min(canvasW - stampW_px, left));
+                top = Math.max(0, Math.min(canvasH - stampH_px, top));
+
+                overlay.style.left = left + 'px';
+                overlay.style.top = top + 'px';
+                overlay.style.width = stampW_px + 'px';
+                overlay.style.height = stampH_px + 'px';
+
+                // 应用预生成的随机旋转角度到CSS
+                const rot = isStamp ? (pd._stampRotation || 0) : (pd._sealRotation || 0);
+                overlay.style.transform = `rotate(${rot}deg)`;
+
+                const fixedRelX = (left + stampW_px / 2) / canvasW;
+                const fixedRelY = (top + stampH_px / 2) / canvasH;
+
+                if (isStamp) {
+                    stampRelX = fixedRelX;
+                    stampRelY = fixedRelY;
+                } else {
+                    sealRelX = fixedRelX;
+                    sealRelY = fixedRelY;
+                }
+
+                saveOverlaysToPageData();
+
+                const percentDisplay = Math.round(relW * 100);
+                label.textContent = percentDisplay + '%';
+
+                const sliderPercent = Math.round(relW / DEFAULT_STAMP_WIDTH_RATIO * 100);
+                if (isStamp) {
+                    domStampScaleSlider.value = sliderPercent;
+                    domStampScaleValue.textContent = sliderPercent + '%';
+                } else {
+                    domSealScaleSlider.value = sliderPercent;
+                    domSealScaleValue.textContent = sliderPercent + '%';
+                }
+
+                const shortMM = PAPER_SHORT_MM[paperMode];
+                const physMM = (relW * shortMM).toFixed(1);
+                if (isStamp) {
+                    domStampPhysicalSize.textContent = physMM;
+                } else {
+                    domSealPhysicalSize.textContent = physMM;
+                }
+
+                const handles = isStamp ? [domResizeHandleBR, domResizeHandleBL, domResizeHandleTR, domResizeHandleTL] :
+                    [domSealResizeHandleBR, domSealResizeHandleBL, domSealResizeHandleTR, domSealResizeHandleTL];
+                const positions = [
+                    { el: handles[0], l: stampW_px, t: stampH_px },
+                    { el: handles[1], l: 0, t: stampH_px },
+                    { el: handles[2], l: stampW_px, t: 0 },
+                    { el: handles[3], l: 0, t: 0 },
+                ];
+
+                positions.forEach(p => {
+                    p.el.style.left = (left + p.l - 8) + 'px';
+                    p.el.style.top = (top + p.t - 8) + 'px';
+                });
+
+                checkStampOverlap();
+            }
+
+            function getEventPos(e) {
+                const rect = domPreviewInner.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top, clientX, clientY };
+            }
+
+            function addOverlayDrag(overlay, type) {
+                overlay.addEventListener('mousedown', function(e) {
+                    if (e.target.closest('.resize-handle')) return;
+                    isDraggingStamp = true;
+                    activeOverlayType = type;
+                    overlay.classList.add('dragging');
+                    const pos = getEventPos(e);
+                    dragStartX = pos.x;
+                    dragStartY = pos.y;
+                    stampStartLeft = parseFloat(overlay.style.left) || 0;
+                    stampStartTop = parseFloat(overlay.style.top) || 0;
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+            }
+
+            addOverlayDrag(domStampOverlay, 'stamp');
+            addOverlayDrag(domSealOverlay, 'seal');
+
+            [domResizeHandleBR, domResizeHandleBL, domResizeHandleTR, domResizeHandleTL].forEach(h => {
+                h.addEventListener('mousedown', function(e) {
+                    isResizingStamp = true;
+                    activeOverlayType = 'stamp';
+                    resizeHandleActive = h;
+                    const pos = getEventPos(e);
+                    dragStartX = pos.x;
+                    dragStartY = pos.y;
+                    stampStartWidth = parseFloat(domStampOverlay.style.width) || 50;
+                    stampStartHeight = parseFloat(domStampOverlay.style.height) || 50;
+                    stampStartLeft = parseFloat(domStampOverlay.style.left) || 0;
+                    stampStartTop = parseFloat(domStampOverlay.style.top) || 0;
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+            });
+
+            [domSealResizeHandleBR, domSealResizeHandleBL, domSealResizeHandleTR, domSealResizeHandleTL].forEach(h => {
+                h.addEventListener('mousedown', function(e) {
+                    isResizingStamp = true;
+                    activeOverlayType = 'seal';
+                    resizeHandleActive = h;
+                    const pos = getEventPos(e);
+                    dragStartX = pos.x;
+                    dragStartY = pos.y;
+                    stampStartWidth = parseFloat(domSealOverlay.style.width) || 50;
+                    stampStartHeight = parseFloat(domSealOverlay.style.height) || 50;
+                    stampStartLeft = parseFloat(domSealOverlay.style.left) || 0;
+                    stampStartTop = parseFloat(domSealOverlay.style.top) || 0;
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+            });
+
+            document.addEventListener('mousemove', function(e) {
+                if (!isDraggingStamp && !isResizingStamp) return;
+                const pos = getEventPos(e);
+                const canvasW = domPdfCanvas.width;
+                const canvasH = domPdfCanvas.height;
+                if (canvasW <= 0 || canvasH <= 0) return;
+                const isStamp = activeOverlayType === 'stamp';
+                const overlay = isStamp ? domStampOverlay : domSealOverlay;
+                if (isDraggingStamp) {
+                    const dx = pos.x - dragStartX;
+                    const dy = pos.y - dragStartY;
+                    let newLeft = stampStartLeft + dx;
+                    let newTop = stampStartTop + dy;
+                    const ow = parseFloat(overlay.style.width) || 50;
+                    const oh = parseFloat(overlay.style.height) || 50;
+                    newLeft = Math.max(0, Math.min(canvasW - ow, newLeft));
+                    newTop = Math.max(0, Math.min(canvasH - oh, newTop));
+                    overlay.style.left = newLeft + 'px';
+                    overlay.style.top = newTop + 'px';
+                    if (isStamp) {
+                        stampRelX = (newLeft + ow / 2) / canvasW;
+                        stampRelY = (newTop + oh / 2) / canvasH;
+                    } else {
+                        sealRelX = (newLeft + ow / 2) / canvasW;
+                        sealRelY = (newTop + oh / 2) / canvasH;
+                    }
+                    saveOverlaysToPageData();
+                    updateOverlayPosition(activeOverlayType);
+                }
+                if (isResizingStamp) {
+                    const dx = pos.x - dragStartX;
+                    const dy = pos.y - dragStartY;
+                    let newW = stampStartWidth;
+                    let newH = stampStartHeight;
+                    let newLeft = stampStartLeft;
+                    let newTop = stampStartTop;
+                    const aspect = isStamp ? stampImageAspectRatio : sealImageAspectRatio;
+                    if (resizeHandleActive === (isStamp ? domResizeHandleBR : domSealResizeHandleBR)) {
+                        newW = Math.max(20, stampStartWidth + dx);
+                    } else if (resizeHandleActive === (isStamp ? domResizeHandleBL : domSealResizeHandleBL)) {
+                        newW = Math.max(20, stampStartWidth - dx);
+                        newLeft = stampStartLeft + (stampStartWidth - newW);
+                    } else if (resizeHandleActive === (isStamp ? domResizeHandleTR : domSealResizeHandleTR)) {
+                        newW = Math.max(20, stampStartWidth + dx);
+                        newH = newW / aspect;
+                        newTop = stampStartTop - (newH - stampStartHeight);
+                    } else if (resizeHandleActive === (isStamp ? domResizeHandleTL : domSealResizeHandleTL)) {
+                        newW = Math.max(20, stampStartWidth - dx);
+                        newLeft = stampStartLeft + (stampStartWidth - newW);
+                        newH = newW / aspect;
+                        newTop = stampStartTop - (newH - stampStartHeight);
+                    }
+                    newH = newW / aspect;
+                    if (newLeft + newW > canvasW) newW = canvasW - newLeft;
+                    if (newTop + newH > canvasH) newH = canvasH - newTop;
+                    if (newW < 15) newW = 15;
+                    newH = newW / aspect;
+                    overlay.style.width = newW + 'px';
+                    overlay.style.height = newH + 'px';
+                    overlay.style.left = newLeft + 'px';
+                    overlay.style.top = newTop + 'px';
+                    const fd = getCurrentFileData();
+                    if (fd) {
+                        const pd = getCurrentPageData();
+                        const shortSide = (pd && pd.isLandscape) ? canvasH : canvasW;
+                        const relW = newW / shortSide;
+                        if (isStamp) stampRelW = Math.max(0.02, Math.min(0.6, relW));
+                        else sealRelW = Math.max(0.02, Math.min(0.6, relW));
+                    }
+                    if (isStamp) {
+                        stampRelX = (newLeft + newW / 2) / canvasW;
+                        stampRelY = (newTop + newH / 2) / canvasH;
+                    } else {
+                        sealRelX = (newLeft + newW / 2) / canvasW;
+                        sealRelY = (newTop + newH / 2) / canvasH;
+                    }
+                    saveOverlaysToPageData();
+                    updateOverlayPosition(activeOverlayType);
+                }
+            });
+
+            document.addEventListener('mouseup', function() {
+                if (isDraggingStamp || isResizingStamp) {
+                    isDraggingStamp = false;
+                    isResizingStamp = false;
+                    activeOverlayType = null;
+                    resizeHandleActive = null;
+                    domStampOverlay.classList.remove('dragging');
+                    domSealOverlay.classList.remove('dragging');
+                    saveOverlaysToPageData();
+                    checkStampOverlap();
+                }
+            });
+
+            domPreviewCanvasWrapper.addEventListener('wheel', function(e) {
+                const isOverStamp = isPointOverElement(e.clientX, e.clientY, domStampOverlay);
+                const isOverSeal = isPointOverElement(e.clientX, e.clientY, domSealOverlay);
+                if (!isOverStamp && !isOverSeal && !e.ctrlKey && !e.metaKey) return;
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? -0.05 : 0.05;
+                if (isOverStamp || (e.ctrlKey && !isOverSeal)) {
+                    stampRelW = Math.max(0.03, Math.min(0.55, stampRelW + delta));
+                    const sliderPercent = Math.round(stampRelW / DEFAULT_STAMP_WIDTH_RATIO * 100);
+                    domStampScaleSlider.value = sliderPercent;
+                    domStampScaleValue.textContent = sliderPercent + '%';
+                } else if (isOverSeal || (e.ctrlKey && isOverSeal)) {
+                    sealRelW = Math.max(0.03, Math.min(0.55, sealRelW + delta));
+                    const sliderPercent = Math.round(sealRelW / DEFAULT_STAMP_WIDTH_RATIO * 100);
+                    domSealScaleSlider.value = sliderPercent;
+                    domSealScaleValue.textContent = sliderPercent + '%';
+                }
+                saveOverlaysToPageData();
+                updateOverlayPosition(isOverStamp ? 'stamp' : 'seal');
+                updatePaperModeUI();
+            }, { passive: false });
+
+            function isPointOverElement(x, y, el) {
+                if (el.style.display === 'none') return false;
+                const rect = el.getBoundingClientRect();
+                return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+            }
+
+            domStampScaleSlider.addEventListener('input', function() {
+                const percent = parseInt(this.value);
+                stampRelW = DEFAULT_STAMP_WIDTH_RATIO * (percent / 100);
+                domStampScaleValue.textContent = percent + '%';
+                saveOverlaysToPageData();
+                updateOverlayPosition('stamp');
+                updatePaperModeUI();
+            });
+
+            domSealScaleSlider.addEventListener('input', function() {
+                const percent = parseInt(this.value);
+                sealRelW = DEFAULT_STAMP_WIDTH_RATIO * (percent / 100);
+                domSealScaleValue.textContent = percent + '%';
+                saveOverlaysToPageData();
+                updateOverlayPosition('seal');
+                updatePaperModeUI();
+            });
+
+            domStampRotationRange.addEventListener('input', function() {
+                stampRotationRange = parseInt(this.value);
+                domStampRotRangeVal.textContent = stampRotationRange;
+            });
+            domSealRotationRange.addEventListener('input', function() {
+                sealRotationRange = parseInt(this.value);
+                domSealRotRangeVal.textContent = sealRotationRange;
+            });
+
+            domStampOpacitySlider.addEventListener('input', function() {
+                stampOpacity = parseInt(this.value) / 100;
+                domStampOpacityVal.textContent = parseInt(this.value);
+                domStampOverlayImg.style.opacity = stampOpacity;
+            });
+            domSealOpacitySlider.addEventListener('input', function() {
+                sealOpacity = parseInt(this.value) / 100;
+                domSealOpacityVal.textContent = parseInt(this.value);
+                domSealOverlayImg.style.opacity = sealOpacity;
+            });
+
+            domStampRealisticToggle.addEventListener('change', function() {
+                stampRealisticEffect = this.checked;
+                showToast(stampRealisticEffect ? '图章真实效果已开启' : '图章真实效果已关闭', 'info');
+            });
+            domSealRealisticToggle.addEventListener('change', function() {
+                sealRealisticEffect = this.checked;
+                showToast(sealRealisticEffect ? '公章真实效果已开启' : '公章真实效果已关闭', 'info');
+            });
+
+            function switchPaperMode(newMode) {
+                if (paperMode === newMode) return;
+                const oldMode = paperMode;
+                const oldShortMM = PAPER_SHORT_MM[oldMode];
+                const newShortMM = PAPER_SHORT_MM[newMode];
+
+                const scaleFactor = oldShortMM / newShortMM;
+
+                stampRelW = Math.max(0.02, Math.min(0.6, stampRelW * scaleFactor));
+                sealRelW = Math.max(0.02, Math.min(0.6, sealRelW * scaleFactor));
+
+                paperMode = newMode;
+
+                saveOverlaysToPageData();
+
+                const stampSliderPercent = Math.round(stampRelW / DEFAULT_STAMP_WIDTH_RATIO * 100);
+                domStampScaleSlider.value = stampSliderPercent;
+                domStampScaleValue.textContent = stampSliderPercent + '%';
+                const sealSliderPercent = Math.round(sealRelW / DEFAULT_STAMP_WIDTH_RATIO * 100);
+                domSealScaleSlider.value = sealSliderPercent;
+                domSealScaleValue.textContent = sealSliderPercent + '%';
+
+                updateOverlayPosition('stamp');
+                updateOverlayPosition('seal');
+                updatePaperModeUI();
+
+                const modeLabel = newMode === 'none' ? '自定义（不关联纸张）' : newMode;
+                showToast(`已切换至 ${modeLabel} 模式，印章物理尺寸保持一致`, 'info');
+            }
+
+            btnPaperNone.addEventListener('click', () => switchPaperMode('none'));
+            btnPaperA3.addEventListener('click', () => switchPaperMode('A3'));
+            btnPaperA4.addEventListener('click', () => switchPaperMode('A4'));
+
+            domBtnSyncStampSize.addEventListener('click', function() {
+                if (!stampImageBytes || allFilesData.length === 0 || currentFileIndex < 0) {
+                    showToast('请先加载图章并选择文件', 'warning');
+                    return;
+                }
+                saveOverlaysToPageData();
+                const pd = getCurrentPageData();
+                if (!pd) return;
+                const scale = pd.stampScale;
+                let count = 0;
+                for (const fd of allFilesData) {
+                    for (const p of fd.pages) {
+                        p.stampScale = scale;
+                        count++;
+                    }
+                }
+                showToast(`✅ 已同步图章大小到全部 ${count} 页`, 'success');
+            });
+
+            domBtnSyncSealSize.addEventListener('click', function() {
+                if (!sealImageBytes || allFilesData.length === 0 || currentFileIndex < 0) {
+                    showToast('请先加载公章并选择文件', 'warning');
+                    return;
+                }
+                saveOverlaysToPageData();
+                const pd = getCurrentPageData();
+                if (!pd) return;
+                const scale = pd.sealScale;
+                let count = 0;
+                for (const fd of allFilesData) {
+                    for (const p of fd.pages) {
+                        p.sealScale = scale;
+                        count++;
+                    }
+                }
+                showToast(`✅ 已同步公章大小到全部 ${count} 页`, 'success');
+            });
+
+            $('#btnImportFiles').addEventListener('click', () => $('#hiddenPdfInput').click());
+            $('#hiddenPdfInput').addEventListener('change', function() {
+                if (this.files.length > 0) { addFiles(this.files);
+                    this.value = ''; }
+            });
+
+
+$('#btnClearAllFiles').addEventListener('click', function() {
+    if (allFilesData.length === 0) {
+        showToast('没有已加载的PDF文件', 'info');
+        return;
+    }
+    allFilesData = [];
+    currentFileIndex = -1;
+    currentPageIndex = 0;
+    clearPreview();
+    refreshFileList();
+    refreshPageThumbnails();
+    updateUIState();
+    showToast('已清空全部PDF文件，图章和公章保留', 'success');
+});
+
+
+            $('#btnLoadStamp').addEventListener('click', () => $('#hiddenStampInput').click());
+            $('#hiddenStampInput').addEventListener('change', async function() {
+                if (this.files.length > 0) {
+                    try { const data = await loadStampImage(this.files[0]);
+                        setStampImage(data); } catch (e) { showToast('图章加载失败', 'error'); }
+                    this.value = '';
+                }
+            });
+
+            $('#btnLoadSeal').addEventListener('click', () => $('#hiddenSealInput').click());
+            $('#hiddenSealInput').addEventListener('change', async function() {
+                if (this.files.length > 0) {
+                    try { const data = await loadStampImage(this.files[0]);
+                        setSealImage(data); } catch (e) { showToast('公章加载失败', 'error'); }
+                    this.value = '';
+                }
+            });
+
+            $('#btnClearStamp').addEventListener('click', clearStampImage);
+            $('#btnClearSeal').addEventListener('click', clearSealImage);
+
+            $('#btnAutoDetect').addEventListener('click', async function() {
+                const fd = getCurrentFileData();
+                if (!fd) return;
+                showProgress('正在检测空白区域...', 30);
+                try {
+                    const page = await fd.pdfJsDoc.getPage(currentPageIndex + 1);
+                    const isLandscape = fd.pages[currentPageIndex].isLandscape;
+                    const pos = await detectStampPositions(page, isLandscape);
+                    const pd = fd.pages[currentPageIndex];
+                    pd.stampRelX = pos.stampX;
+                    pd.stampRelY = pos.stampY;
+                    pd.sealRelX = pos.sealX;
+                    pd.sealRelY = pos.sealY;
+                    stampRelX = pos.stampX;
+                    stampRelY = pos.stampY;
+                    sealRelX = pos.sealX;
+                    sealRelY = pos.sealY;
+                    clampCurrentOverlayDataToCanvas('stamp');
+                    clampCurrentOverlayDataToCanvas('seal');
+
+                    ensurePageRotations(pd);
+
+                    updateOverlayPosition('stamp');
+                    updateOverlayPosition('seal');
+
+                    saveOverlaysToPageData();
+                    showToast('已自动定位图章和公章', 'success');
+                } catch (e) { showToast('检测失败', 'error'); }
+                hideProgress();
+            });
+
+            $('#btnAutoAll').addEventListener('click', async function() {
+                if (allFilesData.length === 0) return;
+                let total = 0,
+                    done = 0;
+                allFilesData.forEach(f => total += f.pageCount);
+                showProgress('自动定位所有页面...', 5);
+                for (const fd of allFilesData) {
+                    for (let i = 0; i < fd.pageCount; i++) {
+                        try {
+                            const page = await fd.pdfJsDoc.getPage(i + 1);
+                            const pos = await detectStampPositions(page, fd.pages[i].isLandscape);
+                            fd.pages[i].stampRelX = pos.stampX;
+                            fd.pages[i].stampRelY = pos.stampY;
+                            fd.pages[i].sealRelX = pos.sealX;
+                            fd.pages[i].sealRelY = pos.sealY;
+                            ensurePageRotations(fd.pages[i]);
+                        } catch (e) {}
+                        done++;
+                        showProgress(`处理中... (${done}/${total})`, 5 + (done / total) * 80);
+                    }
+                }
+                syncOverlaysFromPageData();
+
+                clampCurrentOverlayDataToCanvas('stamp');
+                clampCurrentOverlayDataToCanvas('seal');
+
+                updateOverlayPosition('stamp');
+                updateOverlayPosition('seal');
+
+                hideProgress();
+                showToast(`已完成 ${total} 页自动定位`, 'success');
+            });
+
+            $('#btnZoomIn').addEventListener('click', () => {
+                previewZoom = Math.min(4, previewZoom + 0.2);
+                renderCurrentPreview();
+            });
+            $('#btnZoomOut').addEventListener('click', () => {
+                previewZoom = Math.max(0.1, previewZoom - 0.2);
+                renderCurrentPreview();
+            });
+            $('#btnZoomFit').addEventListener('click', () => {
+                previewZoom = 1.0;
+                renderCurrentPreview();
+            });
+            $('#btnPrevPage').addEventListener('click', () => {
+                const fd = getCurrentFileData(); if (!fd || currentPageIndex <= 0) return;
+                currentPageIndex--;
+                refreshPageThumbnails();
+                renderCurrentPreview();
+            });
+            $('#btnNextPage').addEventListener('click', () => {
+                const fd = getCurrentFileData(); if (!fd || currentPageIndex >= fd.pageCount - 1) return;
+                currentPageIndex++;
+                refreshPageThumbnails();
+                renderCurrentPreview();
+            });
+            $('#pageNumInput').addEventListener('change', function() {
+                const fd = getCurrentFileData(); if (!fd) return;
+                let v = parseInt(this.value); if (isNaN(v) || v < 1) v = 1; if (v > fd.pageCount) v = fd.pageCount;
+                currentPageIndex = v - 1;
+                this.value = v;
+                refreshPageThumbnails();
+                renderCurrentPreview();
+            });
+
+            domStampUploadArea.addEventListener('click', () => $('#hiddenStampInput').click());
+            domSealUploadArea.addEventListener('click', () => $('#hiddenSealInput').click());
+
+            [domStampUploadArea, domSealUploadArea].forEach(area => {
+                area.addEventListener('dragover', e => { e.preventDefault();
+                    area.style.borderColor = 'var(--accent)'; });
+                area.addEventListener('dragleave', () => area.style.borderColor = area.classList.contains(
+                    'has-image') ? 'var(--success)' : 'var(--border)');
+                area.addEventListener('drop', async function(e) {
+                    e.preventDefault();
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0 && files[0].type.startsWith('image/')) {
+                        try {
+                            const data = await loadStampImage(files[0]);
+                            if (area === domStampUploadArea) setStampImage(data);
+                            else setSealImage(data);
+                        } catch (err) { showToast('图片加载失败', 'error'); }
+                    }
+                });
+            });
+
+            document.addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer.types?.includes(
+                    'Files')) domDragHighlight.classList.add('active'); });
+            document.addEventListener('dragleave', e => { if (e.relatedTarget === null) domDragHighlight.classList.remove(
+                    'active'); });
+            document.addEventListener('drop', function(e) {
+                e.preventDefault();
+                domDragHighlight.classList.remove('active');
+                const files = e.dataTransfer.files;
+                if (files.length) {
+                    const pdfs = Array.from(files).filter(f => f.type == 'application/pdf' || f.name.endsWith(
+                        '.pdf'));
+                    if (pdfs.length) addFiles(pdfs);
+                }
+            });
+
+            function getPageVisualSize(page) {
+                const rotation = ((page.getRotation().angle % 360) + 360) % 360;
+                const size = page.getSize();
+                if (rotation === 90 || rotation === 270) {
+                    return {
+                        visualW: size.height,
+                        visualH: size.width,
+                        rotation,
+                        pageW: size.width,
+                        pageH: size.height,
+                    };
+                }
+                return {
+                    visualW: size.width,
+                    visualH: size.height,
+                    rotation,
+                    pageW: size.width,
+                    pageH: size.height,
+                };
+            }
+
+            function previewRelToPdfPoint(page, relX, relY) {
+                const info = getPageVisualSize(page);
+                const vx = relX * info.visualW;
+                const vy = relY * info.visualH;
+                let x;
+                let y;
+                if (info.rotation === 0) {
+                    x = vx;
+                    y = info.pageH - vy;
+                } else if (info.rotation === 90) {
+                    x = info.pageW - vy;
+                    y = vx;
+                } else if (info.rotation === 180) {
+                    x = info.pageW - vx;
+                    y = info.pageH - vy;
+                } else if (info.rotation === 270) {
+                    x = vy;
+                    y = info.pageH - vx;
+                } else {
+                    x = vx;
+                    y = info.pageH - vy;
+                }
+                return {
+                    x,
+                    y,
+                    visualW: info.visualW,
+                    visualH: info.visualH,
+                    pageW: info.pageW,
+                    pageH: info.pageH,
+                    rotation: info.rotation,
+                };
+            }
+
+            function clampCenterForRotatedBox(cx, cy, boxW, boxH, pageW, pageH, angleDeg) {
+                const rad = Math.abs(angleDeg) * Math.PI / 180;
+                const cos = Math.abs(Math.cos(rad));
+                const sin = Math.abs(Math.sin(rad));
+                const rotatedW = boxW * cos + boxH * sin;
+                const rotatedH = boxW * sin + boxH * cos;
+                const halfW = rotatedW / 2;
+                const halfH = rotatedH / 2;
+                return {
+                    cx: Math.max(halfW, Math.min(pageW - halfW, cx)),
+                    cy: Math.max(halfH, Math.min(pageH - halfH, cy)),
+                    rotatedW,
+                    rotatedH,
+                };
+            }
+
+            function drawImageCentered(page, img, cx, cy, w, h, rotDeg, opacity, pdfLib) {
+                // 使用简单的AABB边界裁剪，与预览保持一致，避免因旋转边界框计算导致位置偏移
+                const pageW = page.getWidth();
+                const pageH = page.getHeight();
+                const halfW = w / 2;
+                const halfH = h / 2;
+                cx = Math.max(halfW, Math.min(pageW - halfW, cx));
+                cy = Math.max(halfH, Math.min(pageH - halfH, cy));
+
+                const rad = rotDeg * Math.PI / 180;
+                const cos = Math.cos(rad);
+                const sin = Math.sin(rad);
+                const x = cx - (w / 2) * cos + (h / 2) * sin;
+                const y = cy - (w / 2) * sin - (h / 2) * cos;
+                page.drawImage(img, {
+                    x,
+                    y,
+                    width: w,
+                    height: h,
+                    rotate: pdfLib.degrees(rotDeg),
+                    opacity,
+                });
+            }
+
+            function checkExportOverlap(relX1, relY1, relW1, aspect1, relX2, relY2, relW2, aspect2, visualW, visualH,
+                visualShortSide) {
+                const w1 = visualShortSide * relW1;
+                const h1 = w1 / aspect1;
+                const left1 = relX1 * visualW - w1 / 2;
+                const right1 = left1 + w1;
+                const top1 = relY1 * visualH - h1 / 2;
+                const bottom1 = top1 + h1;
+
+                const w2 = visualShortSide * relW2;
+                const h2 = w2 / aspect2;
+                const left2 = relX2 * visualW - w2 / 2;
+                const right2 = left2 + w2;
+                const top2 = relY2 * visualH - h2 / 2;
+                const bottom2 = top2 + h2;
+
+                const marginW = Math.min(w1, w2) * 0.08;
+                const marginH = Math.min(h1, h2) * 0.08;
+
+                return !(
+                    right1 - marginW <= left2 + marginW ||
+                    left1 + marginW >= right2 - marginW ||
+                    bottom1 - marginH <= top2 + marginH ||
+                    top1 + marginH >= bottom2 - marginH
+                );
+            }
+
+            async function exportFiles(fileIndices) {
+                if (!stampImageBytes && !sealImageBytes) { showToast('请至少加载一个章', 'warning'); return null; }
+                const zip = new JSZip();
+                const logEntries = [];
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                const pdfLib = window.PDFLib;
+                const filesToExport = fileIndices.map(i => allFilesData[i]).filter(f => f);
+                let total = 0,
+                    done = 0;
+                filesToExport.forEach(f => total += f.pageCount);
+
+                let processedStampBytes = stampImageBytes;
+                let processedSealBytes = sealImageBytes;
+                if (stampImageBytes && stampRealisticEffect) {
+                    try {
+                        processedStampBytes = await applyRealisticEffect(stampImageBytes);
+                    } catch (e) { console.warn('图章真实效果处理失败，使用原始图片', e); }
+                }
+                if (sealImageBytes && sealRealisticEffect) {
+                    try {
+                        processedSealBytes = await applyRealisticEffect(sealImageBytes);
+                    } catch (e) { console.warn('公章真实效果处理失败，使用原始图片', e); }
+                }
+
+                for (const fd of filesToExport) {
+                    try {
+                        const srcDoc = await pdfLib.PDFDocument.load(fd.pdfLibBytes);
+                        const outDoc = await pdfLib.PDFDocument.create();
+                        const stampImage = processedStampBytes ? await outDoc.embedPng(processedStampBytes) : null;
+                        const sealImage = processedSealBytes ? await outDoc.embedPng(processedSealBytes) : null;
+                        const copiedPages = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+
+                        for (let i = 0; i < fd.pageCount; i++) {
+                            const pageData = fd.pages[i];
+
+
+                            const newPage = outDoc.addPage(copiedPages[i]);
+                            const pageInfo = getPageVisualSize(newPage);
+                            
+                            const needFlipY = (pageInfo.rotation === 90 || pageInfo.rotation === 270);
+const exportStampRelY = needFlipY ? (1 - pageData.stampRelY) : pageData.stampRelY;
+const exportSealRelY = needFlipY ? (1 - pageData.sealRelY) : pageData.sealRelY;
+
+                            const visualW = pageInfo.visualW;
+                            const visualH = pageInfo.visualH;
+                            const visualShortSide = Math.min(visualW, visualH);
+
+                            // 确保有预生成的旋转角度
+                            ensurePageRotations(pageData);
+                            const stampRot = pageData._stampRotation || 0;
+                            const sealRot = pageData._sealRotation || 0;
+
+                            let hasOverlap = false;
+                            if (stampImage && sealImage) {
+                                hasOverlap = checkExportOverlap(
+                                    pageData.stampRelX,
+                                    pageData.stampRelY,
+                                    DEFAULT_STAMP_WIDTH_RATIO * (pageData.stampScale || 1),
+                                    stampImageAspectRatio,
+                                    pageData.sealRelX,
+                                    pageData.sealRelY,
+                                    DEFAULT_STAMP_WIDTH_RATIO * (pageData.sealScale || 1),
+                                    sealImageAspectRatio,
+                                    visualW,
+                                    visualH,
+                                    visualShortSide
+                                );
+                            }
+
+                            const drawStamp = (img, relX, relY, relW, aspect, rotDeg, opacity) => {
+                                const wPt = visualShortSide * relW;
+                                const hPt = wPt / aspect;
+                                const point = previewRelToPdfPoint(newPage, relX, relY);
+                                let drawRot = rotDeg;
+                                if (point.rotation === 90) {
+                                    drawRot = rotDeg + 90;
+                                } else if (point.rotation === 180) {
+                                    drawRot = rotDeg + 180;
+                                } else if (point.rotation === 270) {
+                                    drawRot = rotDeg + 270;
+                                }
+                                drawImageCentered(newPage, img, point.x, point.y, wPt, hPt, drawRot, opacity, pdfLib);
+                            };
+
+                            if (stampImage) {
+                                drawStamp(
+                                    stampImage,
+                                    pageData.stampRelX,
+                                    exportStampRelY,  
+                                    DEFAULT_STAMP_WIDTH_RATIO * (pageData.stampScale || 1),
+                                    stampImageAspectRatio,
+                                    stampRot,
+                                    stampOpacity
+                                );
+                            }
+
+                            if (sealImage) {
+                                drawStamp(
+                                    sealImage,
+                                    pageData.sealRelX,
+                                    exportSealRelY,  
+                                    DEFAULT_STAMP_WIDTH_RATIO * (pageData.sealScale || 1),
+                                    sealImageAspectRatio,
+                                    sealRot,
+                                    sealOpacity
+                                );
+                            }
+
+                            const overlapNote = hasOverlap ? ' ⚠️重叠警告' : '';
+
+                            logEntries.push({
+                                file: fd.name,
+                                page: i + 1,
+                                stamp: !!stampImage,
+                                seal: !!sealImage,
+                                stampRot: stampRot.toFixed(1),
+                                sealRot: sealRot.toFixed(1),
+                                stampOp: (stampOpacity * 100).toFixed(0),
+                                sealOp: (sealOpacity * 100).toFixed(0),
+                                overlap: hasOverlap,
+                                note: overlapNote,
+                            });
+                        }
+                        const pdfBytes = await outDoc.save({ useObjectStreams: true });
+                        zip.file(fd.name.replace(/\.pdf$/i, '') + '_stamped.pdf', pdfBytes);
+                        done += fd.pageCount;
+                        showProgress(`导出中... (${done}/${total})`, Math.round(done / total * 90));
+                    } catch (e) {
+                        console.error(e);
+                        logEntries.push({ file: fd.name, error: e.message });
+                    }
+                }
+                const logLines = [];
+                logLines.push('='.repeat(60));
+                logLines.push('  PDF盖章导出日志');
+                logLines.push('  导出时间: ' + new Date().toLocaleString());
+                logLines.push('  图章旋转范围: ±' + stampRotationRange + '° | 透明度: ' + (stampOpacity * 100).toFixed(0) +
+                    '% | 真实效果: ' + (stampRealisticEffect ? '开' : '关'));
+                logLines.push('  公章旋转范围: ±' + sealRotationRange + '° | 透明度: ' + (sealOpacity * 100).toFixed(0) +
+                    '% | 真实效果: ' + (sealRealisticEffect ? '开' : '关'));
+                logLines.push('  纸张模式: ' + paperMode);
+                logLines.push('  修正说明: 导出位置与预览一致，方向与预览一致');
+                logLines.push('='.repeat(60));
+                let overlapCount = 0;
+                logEntries.forEach(e => {
+                    if (e.error) {
+                        logLines.push('❌ ' + e.file + ': ' + e.error);
+                    } else {
+                        logLines.push('✅ ' + e.file + ' 第' + e.page + '页 | 图章旋转:' + (e.stampRot || 'N/A') +
+                            '° | 公章旋转:' + (e.sealRot || 'N/A') + '° | 图章透明:' + (e.stampOp || 'N/A') +
+                            '% | 公章透明:' + (e.sealOp || 'N/A') + '%' + (e.note || ''));
+                        if (e.overlap) overlapCount++;
+                    }
+                });
+                if (overlapCount > 0) {
+                    logLines.push('');
+                    logLines.push('⚠️ 警告：共 ' + overlapCount + ' 页存在图章与公章重叠！');
+                }
+                logLines.push('='.repeat(60));
+                const logText = logLines.join('\n');
+                zip.file('导出日志_' + timestamp + '.txt', logText);
+
+                if (overlapCount > 0) {
+                    showToast('导出完成，但 ' + overlapCount + ' 页存在重叠，详见日志', 'warning');
+                }
+
+                return { zip, timestamp, overlapCount };
+            }
+
+            $('#btnBatchExport').addEventListener('click', async function() {
+                saveOverlaysToPageData();
+                showProgress('批量导出中...', 0);
+                const result = await exportFiles(allFilesData.map((_, i) => i));
+                if (result) {
+                    const blob = await result.zip.generateAsync({ type: 'blob' });
+                    saveAs(blob, `PDF盖章包_${result.timestamp}.zip`);
+                    if (result.overlapCount === 0) {
+                        showToast('导出成功', 'success');
+                    }
+                }
+                hideProgress();
+            });
+
+            $('#btnExportCurrent').addEventListener('click', async function() {
+                if (currentFileIndex < 0) return;
+                saveOverlaysToPageData();
+                showProgress('导出当前文件中...', 10);
+                const result = await exportFiles([currentFileIndex]);
+                if (result) {
+                    const blob = await result.zip.generateAsync({ type: 'blob' });
+                    saveAs(blob, allFilesData[currentFileIndex].name.replace(/\.pdf$/i, '') + '_stamped.zip');
+                    if (result.overlapCount === 0) {
+                        showToast('导出成功', 'success');
+                    }
+                }
+                hideProgress();
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                const fd = getCurrentFileData(); if (!fd) return;
+                if (e.key === 'ArrowLeft') { e.preventDefault(); if (currentPageIndex > 0) { currentPageIndex--;
+                        refreshPageThumbnails();
+                        renderCurrentPreview(); } } else if (e.key === 'ArrowRight') { e.preventDefault(); if (
+                        currentPageIndex < fd.pageCount - 1) { currentPageIndex++;
+                        refreshPageThumbnails();
+                        renderCurrentPreview(); } } else if (e.key === 'Home') { e.preventDefault();
+                    currentPageIndex = 0;
+                    refreshPageThumbnails();
+                    renderCurrentPreview(); } else if (e.key === 'End') { e.preventDefault();
+                    currentPageIndex = fd.pageCount - 1;
+                    refreshPageThumbnails();
+                    renderCurrentPreview(); }
+            });
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            updateUIState();
+            clearPreview();
+            console.log('✅ PDF双章盖章工具就绪（v2.2 位置方向修正版）');
+            console.log('   修正：导出印章位置与预览完全一致，方向与预览一致');
+            console.log('   改进：预览中显示随机旋转效果，导出使用相同旋转角度');
+            console.log('   边界裁剪：预览和导出均采用简单AABB裁剪，避免位置偏移');
+        })();
+    </script>
+</body>
+</html>

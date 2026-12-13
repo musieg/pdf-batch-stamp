@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF批量盖章工具 - 使用说明</title>
+    <style>
+        :root {
+            --bg: #f8f9fb;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+            --text-secondary: #5a6c7d;
+            --text-muted: #8b9aab;
+            --accent: #3b7dd8;
+            --accent-light: #e8f1fb;
+            --border: #e2e7ed;
+            --tag-bg: #eef3f8;
+            --tag-text: #4a6d8c;
+            --code-bg: #f1f4f7;
+            --code-text: #c0392b;
+            --success: #27ae60;
+            --warning: #e6962e;
+            --info: #3b7dd8;
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+            --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+            --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.10);
+            --radius: 10px;
+            --radius-sm: 6px;
+            --transition: 0.2s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.75;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .top-nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 52px;
+            box-shadow: var(--shadow-sm);
+        }
+        .top-nav .logo-icon {
+            font-size: 1.35em;
+        }
+        .top-nav .logo-text {
+            font-weight: 700;
+            font-size: 1.05em;
+            color: #1a1a2e;
+            letter-spacing: -0.3px;
+        }
+        .top-nav .badge {
+            font-size: 0.7em;
+            background: var(--accent-light);
+            color: var(--accent);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            margin-left: 4px;
+        }
+        .top-nav .nav-links {
+            margin-left: auto;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .top-nav .nav-links a {
+            font-size: 0.78em;
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 5px 12px;
+            border-radius: 16px;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+        .top-nav .nav-links a:hover {
+            background: var(--accent-light);
+            color: var(--accent);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 28px 20px 60px;
+        }
+
+        .hero-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 36px 40px;
+            margin-bottom: 28px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .hero-card .hero-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .hero-card h1 {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #1a1a2e;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+        .hero-card .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.95em;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        .hero-card .feature-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 18px;
+        }
+        .hero-card .feature-tags span {
+            background: var(--tag-bg);
+            color: var(--tag-text);
+            font-size: 0.78em;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 28px 32px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            transition: var(--transition);
+        }
+        .card:hover {
+            box-shadow: var(--shadow-md);
+        }
+        .card h2 {
+            font-size: 1.2em;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: -0.3px;
+        }
+        .card h2 .section-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            font-size: 1.1em;
+            flex-shrink: 0;
+        }
+        .icon-blue {
+            background: #e8f1fb;
+            color: #3b7dd8;
+        }
+        .icon-green {
+            background: #e6f7ee;
+            color: #27ae60;
+        }
+        .icon-orange {
+            background: #fef5e7;
+            color: #e6962e;
+        }
+        .icon-purple {
+            background: #f3eef9;
+            color: #7c5cbf;
+        }
+        .icon-teal {
+            background: #e6f5f5;
+            color: #1a8a8a;
+        }
+        .icon-rose {
+            background: #fdecef;
+            color: #c0396b;
+        }
+
+        .card h3 {
+            font-size: 0.95em;
+            font-weight: 700;
+            color: #2c3e50;
+            margin: 20px 0 8px;
+            letter-spacing: -0.2px;
+        }
+        .card h3:first-of-type {
+            margin-top: 0;
+        }
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.88em;
+            margin-bottom: 10px;
+        }
+        .card ul,
+        .card ol {
+            padding-left: 20px;
+            margin-bottom: 12px;
+            color: var(--text-secondary);
+            font-size: 0.88em;
+        }
+        .card li {
+            margin-bottom: 6px;
+            padding-left: 4px;
+        }
+        .card li strong {
+            color: var(--text);
+        }
+        .card code {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            white-space: nowrap;
+        }
+
+        .info-box {
+            background: #f0f6fc;
+            border-left: 4px solid var(--info);
+            border-radius: var(--radius-sm);
+            padding: 14px 18px;
+            margin: 14px 0;
+            font-size: 0.85em;
+            color: #3a5f8a;
+            line-height: 1.65;
+        }
+        .info-box strong {
+            color: #204060;
+        }
+        .warning-box {
+            background: #fef9f0;
+            border-left: 4px solid var(--warning);
+            border-radius: var(--radius-sm);
+            padding: 14px 18px;
+            margin: 14px 0;
+            font-size: 0.85em;
+            color: #7a5c30;
+            line-height: 1.65;
+        }
+        .warning-box strong {
+            color: #5c3d1a;
+        }
+        .success-box {
+            background: #f2faf5;
+            border-left: 4px solid var(--success);
+            border-radius: var(--radius-sm);
+            padding: 14px 18px;
+            margin: 14px 0;
+            font-size: 0.85em;
+            color: #2d6a40;
+            line-height: 1.65;
+        }
+
+        .kbd {
+            display: inline-block;
+            background: #fff;
+            border: 1px solid #d0d5db;
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 0.8em;
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+            margin: 0 2px;
+            color: #333;
+            white-space: nowrap;
+        }
+        .kbd-group {
+            display: inline-flex;
+            gap: 3px;
+            align-items: center;
+            margin: 0 2px;
+        }
+        .kbd-group .kbd-plus {
+            color: #999;
+            font-size: 0.75em;
+        }
+
+        .step-list {
+            counter-reset: step;
+            list-style: none;
+            padding-left: 0;
+        }
+        .step-list li {
+            counter-increment: step;
+            position: relative;
+            padding-left: 48px;
+            margin-bottom: 18px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            line-height: 1.65;
+        }
+        .step-list li::before {
+            content: counter(step);
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 32px;
+            height: 32px;
+            background: var(--accent);
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9em;
+            flex-shrink: 0;
+        }
+        .step-list li strong {
+            color: var(--text);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            margin: 12px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84em;
+            min-width: 500px;
+        }
+        table th,
+        table td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        table th {
+            background: #f8f9fb;
+            font-weight: 700;
+            color: #2c3e50;
+            white-space: nowrap;
+            font-size: 0.8em;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        table td {
+            color: var(--text-secondary);
+        }
+        table tr:hover td {
+            background: #fafbfc;
+        }
+        table .center {
+            text-align: center;
+        }
+
+        .footer-note {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 0.75em;
+            border-top: 1px solid var(--border);
+            margin-top: 20px;
+        }
+        .footer-note span {
+            color: var(--accent);
+        }
+
+        @media (max-width: 700px) {
+            .container {
+                padding: 16px 12px 40px;
+            }
+            .hero-card {
+                padding: 24px 20px;
+            }
+            .hero-card h1 {
+                font-size: 1.35em;
+            }
+            .card {
+                padding: 18px 16px;
+            }
+            .card h2 {
+                font-size: 1.05em;
+            }
+            .top-nav {
+                padding: 0 12px;
+                height: 44px;
+            }
+            .top-nav .logo-text {
+                font-size: 0.9em;
+            }
+            .top-nav .badge {
+                display: none;
+            }
+            .step-list li {
+                padding-left: 38px;
+                font-size: 0.82em;
+            }
+            .step-list li::before {
+                width: 26px;
+                height: 26px;
+                font-size: 0.75em;
+            }
+            .feature-tags span {
+                font-size: 0.7em;
+                padding: 4px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部导航 -->
+    <nav class="top-nav">
+        <span class="logo-icon">🔖</span>
+        <span class="logo-text">PDF批量盖章工具</span>
+        <span class="badge">使用说明</span>
+        <span class="nav-links">
+            <a href="#overview">概述</a>
+            <a href="#features">功能</a>
+            <a href="#steps">步骤</a>
+            <a href="#paper-mode">纸张模式</a>
+            <a href="#shortcuts">快捷键</a>
+            <a href="#faq">常见问题</a>
+        </span>
+    </nav>
+
+    <div class="container">
+
+        <!-- 顶部概览卡片 -->
+        <div class="hero-card" id="overview">
+            <span class="hero-icon">🔖🏛</span>
+            <h1>PDF 批量加盖图章 + 公章工具</h1>
+            <p class="subtitle">
+                一款纯前端运行的PDF批量盖章工具，支持<b>图章</b>与<b>公章</b>双章独立管理，
+                内置<b>智能空白区域检测</b>，并独创<b>纸张物理尺寸一致模式</b>——无论在A3还是A4纸上打印，印章的实际物理大小始终保持不变。
+            </p>
+            <div class="feature-tags">
+                <span>📁 批量导入PDF</span>
+                <span>🖼 双章独立管理</span>
+                <span>🔍 智能空白检测</span>
+                <span>📐 物理尺寸一致</span>
+                <span>🖨 A3/A4纸张模式</span>
+                <span>📦 ZIP批量导出</span>
+                <span>🖱 拖拽定位调整</span>
+                <span>⌨ 键盘快捷键</span>
+            </div>
+        </div>
+
+        <!-- 核心功能 -->
+        <div class="card" id="features">
+            <h2><span class="section-icon icon-blue">⭐</span>核心功能一览</h2>
+            <ul>
+                <li><strong>批量PDF导入</strong>——支持同时导入多个PDF文件，左侧列表管理，点击切换当前文件。</li>
+                <li><strong>图章 + 公章 双章支持</strong>——两套独立的印章系统，可分别加载图片、设置位置、调整大小，互不干扰。</li>
+                <li><strong>页面缩略图导航</strong>——左侧面板展示当前PDF所有页面的缩略图，点击即可跳转预览。</li>
+                <li><strong>拖拽移动印章</strong>——在预览画布上直接拖拽图章/公章到任意位置，所见即所得。</li>
+                <li><strong>多种缩放调整方式</strong>——滑块调节、鼠标滚轮（悬停在印章上）、四角手柄拖拽，均可调整印章大小。</li>
+                <li><strong>智能空白区域检测</strong>——自动分析页面内容，将图章和公章定位到最干净的空白区域，避免遮挡文字。</li>
+                <li><strong>纸张物理尺寸模式</strong>——A3/A4/自定义三种模式，切换纸张时自动换算比例，<strong>保证印章物理尺寸一致</strong>（详见下文）。</li>
+                <li><strong>大小同步到全部</strong>——一键将当前印章大小同步到所有文件的所有页面，确保批量输出统一。</li>
+                <li><strong>批量导出ZIP压缩包</strong>——所有盖章后的PDF打包下载，附带日志文件记录每页处理结果。</li>
+                <li><strong>预览缩放独立</strong>——画布缩放（10%~400%）仅影响预览显示，不影响印章实际大小和导出结果。</li>
+            </ul>
+        </div>
+
+        <!-- 快速上手步骤 -->
+        <div class="card" id="steps">
+            <h2><span class="section-icon icon-green">🚀</span>快速上手 · 六步完成盖章</h2>
+            <ol class="step-list">
+                <li>
+                    <strong>导入PDF文件</strong>
+                    点击工具栏<code>📥 导入PDF</code>按钮，或直接将PDF文件拖拽到页面任意位置。支持一次性选择多个PDF。
+                </li>
+                <li>
+                    <strong>加载印章图片</strong>
+                    点击<code>🖼 加载图章</code>或<code>🏛 加载公章</code>，选择PNG/JPG图片（推荐透明背景PNG）。也可直接拖拽图片到右侧面板的虚线框内。
+                </li>
+                <li>
+                    <strong>（推荐）自动定位</strong>
+                    点击<code>🔍 自动定位</code>为当前页检测最佳盖章位置；点击<code>📋 全部自动定位</code>为所有页面批量检测。印章将自动避开文字密集区域。
+                </li>
+                <li>
+                    <strong>手动微调位置与大小</strong>
+                    在预览画布上<strong>拖拽</strong>印章移动位置，<strong>拖拽四角手柄</strong>调整大小，或使用右侧面板的<strong>滑块</strong>精确设置缩放比例。
+                </li>
+                <li>
+                    <strong>选择纸张模式</strong>
+                    根据需要选择<code>A3</code>、<code>A4</code>或<code>自定义</code>模式。切换时印章物理尺寸自动保持一致（详见<a href="#paper-mode">纸张模式详解</a>）。
+                </li>
+                <li>
+                    <strong>导出结果</strong>
+                    点击<code>📦 批量导出压缩包</code>打包所有文件，或<code>📄 仅导出当前文件</code>。ZIP内包含盖章后的PDF及操作日志。
+                </li>
+            </ol>
+            <div class="success-box">
+                <strong>💡 提示：</strong>调整好一个页面的印章大小后，可使用<strong>「📐 同步图章大小到全部」</strong>按钮，将当前比例一键应用到所有文件的所有页面。
+            </div>
+        </div>
+
+        <!-- 纸张模式详解 -->
+        <div class="card" id="paper-mode">
+            <h2><span class="section-icon icon-orange">📐</span>纸张模式详解（核心特性）</h2>
+            <p>
+                该工具的核心创新在于<strong>「印章物理尺寸一致」</strong>机制。在不同纸张尺寸（A3/A4）之间切换时，
+                印章在预览中的<strong>相对比例会自动换算</strong>，确保打印到实际纸张上时，印章的物理毫米尺寸完全相同。
+            </p>
+
+            <h3>三种模式</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>模式</th>
+                            <th>基准短边</th>
+                            <th>默认图章物理尺寸</th>
+                            <th>适用场景</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>🖨 A3</strong></td>
+                            <td>297 mm</td>
+                            <td>297 × 15% ≈ <strong>44.6 mm</strong></td>
+                            <td>合同/图纸等大幅面文档</td>
+                        </tr>
+                        <tr>
+                            <td><strong>🖨 A4</strong></td>
+                            <td>210 mm</td>
+                            <td>210 × 21.2% ≈ <strong>44.6 mm</strong></td>
+                            <td>普通办公文档</td>
+                        </tr>
+                        <tr>
+                            <td><strong>📄 自定义</strong></td>
+                            <td>297 mm（A3基准）</td>
+                            <td>用户自由调整</td>
+                            <td>不关联纸张，自由缩放</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>物理尺寸一致原理</h3>
+            <p>
+                切换纸张模式时，工具会自动计算缩放系数：<br>
+                <code>新比例 = 旧比例 × (旧纸张短边 / 新纸张短边)</code>
+            </p>
+            <p>
+                例如：在<strong>A3模式</strong>下设置图章比例为<strong>15%</strong>（物理尺寸约44.6mm），
+                切换到<strong>A4模式</strong>时，比例自动变为 <code>15% × (297/210) ≈ 21.2%</code>，
+                这样打印到A4纸上时，印章物理尺寸仍为 <code>210mm × 21.2% ≈ 44.6mm</code>，与A3打印效果完全一致。
+            </p>
+
+            <div class="info-box">
+                <strong>📌 重要说明：</strong>纸张模式<strong>不影响PDF预览画布的大小</strong>，仅影响印章Overlay在预览中的相对比例。
+                导出时印章的实际物理尺寸由<strong>当前比例 × 基准短边</strong>决定，确保打印输出与预览一致。
+            </div>
+
+            <div class="warning-box">
+                <strong>⚠️ 注意：</strong>自定义模式使用A3短边（297mm）作为基准，不保证与A3/A4模式的物理尺寸对齐。
+                如需跨纸张保持物理尺寸一致，请使用A3或A4模式。
+            </div>
+        </div>
+
+        <!-- 图章与公章 -->
+        <div class="card">
+            <h2><span class="section-icon icon-purple">🏛</span>图章与公章 · 双章独立管理</h2>
+            <p>工具支持同时管理<strong>图章</strong>（如合同章、财务章）和<strong>公章</strong>（如公司公章、法人章），两者完全独立：</p>
+            <ul>
+                <li><strong>独立图片</strong>——分别加载不同的PNG/JPG图片。</li>
+                <li><strong>独立位置</strong>——图章默认位于页面中央偏右下，公章默认位于页面右下角，可分别拖拽调整。</li>
+                <li><strong>独立大小</strong>——各自拥有独立的缩放滑块和比例设置。</li>
+                <li><strong>独立同步</strong>——「同步图章大小」和「同步公章大小」按钮互不影响。</li>
+                <li><strong>自动避让</strong>——使用自动定位时，公章会智能避开图章已占用的区域。</li>
+            </ul>
+            <div class="info-box">
+                <strong>💡 推荐：</strong>使用透明背景的PNG图片可获得最佳盖章效果。导出时印章会以90%不透明度叠加到PDF页面上，模拟真实盖章效果。
+            </div>
+        </div>
+
+        <!-- 自动定位 -->
+        <div class="card">
+            <h2><span class="section-icon icon-teal">🔍</span>智能空白区域检测</h2>
+            <p>自动定位功能通过分析页面像素数据，寻找<strong>最"干净"的空白区域</strong>来放置印章：</p>
+            <ul>
+                <li>以网格方式扫描页面，计算每个候选区域的<strong>白度分数</strong>。</li>
+                <li>自动排除页面边缘区域（默认排除12%的边距），避免印章超出打印安全区。</li>
+                <li>公章定位时会<strong>避开图章已占区域</strong>，并偏向页面右下角（符合公文盖章习惯）。</li>
+                <li><strong>「自动定位」</strong>仅处理当前页面；<strong>「全部自动定位」</strong>遍历所有文件的所有页面。</li>
+            </ul>
+            <div class="warning-box">
+                <strong>⚠️ 注意：</strong>自动检测基于页面渲染后的像素分析，对于扫描件或图片型PDF效果最佳。
+                纯文本PDF也能获得良好结果。检测结果仅供参考，建议手动复核调整。
+            </div>
+        </div>
+
+        <!-- 导出说明 -->
+        <div class="card">
+            <h2><span class="section-icon icon-rose">📦</span>导出说明</h2>
+            <h3>批量导出（ZIP压缩包）</h3>
+            <p>点击<code>📦 批量导出压缩包</code>，所有PDF文件将被处理并打包为一个ZIP文件，内含：</p>
+            <ul>
+                <li>每个PDF对应的<strong>盖章后版本</strong>（文件名添加 <code>_stamped</code> 后缀）。</li>
+                <li>一份<strong>日志文件</strong>（<code>日志_时间戳.txt</code>），记录每页的图章/公章加盖情况。</li>
+            </ul>
+            <h3>仅导出当前文件</h3>
+            <p>点击<code>📄 仅导出当前文件</code>，仅处理当前预览的文件，同样以ZIP格式下载（含日志）。</p>
+            <div class="info-box">
+                <strong>📌 技术说明：</strong>导出基于<code>pdf-lib</code>库实现，印章以PNG图片嵌入PDF页面，支持页面旋转（0°/90°/180°/270°）自适应定位。
+                印章在导出的PDF中物理宽度由<strong>当前比例 × 44.55mm</strong>（默认基准）决定。
+            </div>
+        </div>
+
+        <!-- 快捷键 -->
+        <div class="card" id="shortcuts">
+            <h2><span class="section-icon icon-blue">⌨</span>键盘快捷键</h2>
+            <p>在预览区域（非输入框）可使用以下快捷键快速导航页面：</p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>快捷键</th>
+                            <th>功能</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="kbd">←</span> <span style="color:#999;">左箭头</span></td>
+                            <td>切换到上一页</td>
+                        </tr>
+                        <tr>
+                            <td><span class="kbd">→</span> <span style="color:#999;">右箭头</span></td>
+                            <td>切换到下一页</td>
+                        </tr>
+                        <tr>
+                            <td><span class="kbd">Home</span></td>
+                            <td>跳转到第一页</td>
+                        </tr>
+                        <tr>
+                            <td><span class="kbd">End</span></td>
+                            <td>跳转到最后一页</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="margin-top:12px;">此外，<strong>鼠标滚轮悬停在印章上</strong>可直接调整印章大小（无需按Ctrl键）；在其他区域滚轮配合<kbd>Ctrl</kbd>也可调整印章大小。</p>
+        </div>
+
+        <!-- 界面布局 -->
+        <div class="card">
+            <h2><span class="section-icon icon-green">🖥</span>界面布局速览</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>区域</th>
+                            <th>位置</th>
+                            <th>功能</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>顶部工具栏</strong></td>
+                            <td>页面顶部</td>
+                            <td>导入PDF、加载印章、纸张模式切换、缩放控制、页面导航</td>
+                        </tr>
+                        <tr>
+                            <td><strong>左侧面板</strong></td>
+                            <td>左侧边栏</td>
+                            <td>PDF文件列表（可切换/移除）、页面缩略图导航</td>
+                        </tr>
+                        <tr>
+                            <td><strong>中央预览区</strong></td>
+                            <td>中间主区域</td>
+                            <td>PDF页面渲染、印章叠层显示、拖拽操作区域</td>
+                        </tr>
+                        <tr>
+                            <td><strong>右侧面板</strong></td>
+                            <td>右侧边栏</td>
+                            <td>印章图片管理、大小滑块、同步按钮、导出按钮</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 常见问题 -->
+        <div class="card" id="faq">
+            <h2><span class="section-icon icon-orange">❓</span>常见问题 & 注意事项</h2>
+            <h3>支持哪些PDF版本？</h3>
+            <p>工具使用<code>pdf.js</code>进行渲染预览，<code>pdf-lib</code>进行导出操作，兼容大多数标准PDF文件（包括含表单字段的PDF）。加密或受保护的PDF可能无法正常处理。</p>
+            <h3>印章图片有什么要求？</h3>
+            <p>支持PNG和JPG格式。强烈推荐使用<strong>透明背景的PNG</strong>图片，以获得自然的盖章效果。导出时印章自动转为PNG嵌入。</p>
+            <h3>自动定位不理想怎么办？</h3>
+            <p>自动定位基于像素白度分析，对于背景复杂或扫描质量较差的页面可能不够精准。建议先使用自动定位获得大致位置，再手动拖拽微调。</p>
+            <h3>纸张模式切换后印章大小变了？</h3>
+            <p>这正是设计预期——切换纸张模式时印章<strong>相对比例会自动换算</strong>，以保证打印到不同纸张上时物理尺寸一致。如果不需要此行为，请使用「自定义」模式。</p>
+            <h3>数据会泄露到服务器吗？</h3>
+            <p><strong>不会。</strong>本工具完全在浏览器本地运行，所有PDF文件和印章图片均不上传至任何服务器。处理过程在您的设备上完成。</p>
+            <h3>为什么导出按钮是灰色的？</h3>
+            <p>需要同时满足两个条件：①至少导入了一个PDF文件；②至少加载了一个印章图片（图章或公章）。</p>
+            <h3>缩放预览会影响导出结果吗？</h3>
+            <p><strong>不会。</strong>预览缩放（10%~400%）仅改变画布显示大小，印章的实际比例和导出尺寸完全不受影响。</p>
+        </div>
+
+        <!-- 技术说明 -->
+        <div class="card">
+            <h2><span class="section-icon icon-teal">🔧</span>技术栈 & 依赖库</h2>
+            <p>本工具基于以下开源库构建，所有依赖通过CDN加载，无需安装任何软件：</p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>库名</th>
+                            <th>版本</th>
+                            <th>用途</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>pdf.js</code></td>
+                            <td>3.11.174</td>
+                            <td>PDF页面渲染与预览、缩略图生成</td>
+                        </tr>
+                        <tr>
+                            <td><code>pdf-lib</code></td>
+                            <td>1.17.1</td>
+                            <td>PDF读取、页面复制、印章嵌入与导出</td>
+                        </tr>
+                        <tr>
+                            <td><code>JSZip</code></td>
+                            <td>3.10.1</td>
+                            <td>批量导出ZIP压缩包</td>
+                        </tr>
+                        <tr>
+                            <td><code>FileSaver.js</code></td>
+                            <td>2.0.5</td>
+                            <td>触发浏览器文件下载</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="margin-top:10px;">所有处理均在浏览器主线程和Web Worker中完成，无需后端服务器支持。</p>
+        </div>
+
+        <!-- 页脚 -->
+        <div class="footer-note">
+            <p>PDF批量盖章工具 · 纯前端运行 · 数据不上传 · <span>印章物理尺寸一致</span></p>
+            <p style="margin-top:4px;">使用中如遇问题，请检查浏览器是否支持现代Web API（推荐Chrome/Firefox/Edge最新版）</p>
+        </div>
+
+    </div>
+</body>
+</html>

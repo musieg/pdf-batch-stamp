@@ -1,0 +1,20 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local exports / test files (never commit real documents or seal images)
+*_stamped.pdf
+PDF盖章包_*.zip
+导出日志_*.txt
+*.zip
+
+# Logs / temp
+*.log
+tmp/

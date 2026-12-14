@@ -90,8 +90,7 @@ Quick start: import PDFs → load your own stamp/seal images → auto-position o
 
 ## 截图 / Screenshots
 
-<!-- TODO: 在此添加界面截图 / Add UI screenshots here -->
-_截图待补充。/ Screenshots to be added._
+![界面截图 / Screenshot](docs/screenshot.png)
 
 ## 许可证 / License
 
